@@ -1,0 +1,94 @@
+{
+  "run_id": "ablation-2026-11-11-a375fbfc",
+  "issue": 10,
+  "study": "ablation",
+  "backend": "vllm",
+  "model_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+  "base_url": "http://localhost:8001/v1",
+  "n_victims": 20,
+  "n_calib": 50,
+  "seed": 42,
+  "simulated_clock_interval_s": null,
+  "provenance": {
+    "command": "experiments/run_ablation.py --backend vllm --base-url http://localhost:8001/v1",
+    "git_commit": "5bc82683a34a4e73ad8bf6993f9969961b12f915",
+    "git_dirty": true,
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1024-nvidia-aarch64-with-glibc2.39",
+    "hostname": "spark-6e5e",
+    "gpu": "NVIDIA GB10, 580.178.04, [N/A]"
+  },
+  "conditions_config": {
+    "AB0_none": {
+      "description": "No content detector, no behavior detection (D0 baseline)",
+      "use_content_risk": false,
+      "use_confidence": false,
+      "use_behavior": false,
+      "default_action": "SHARE"
+    },
+    "AB1_content_only": {
+      "description": "Content risk detector only (Presidio NER, no confidence gate)",
+      "use_content_risk": true,
+      "use_confidence": false,
+      "use_behavior": false,
+      "confidence_threshold": null
+    },
+    "AB2_content_confidence": {
+      "description": "Content risk + confidence threshold (= D4 risk-adaptive)",
+      "use_content_risk": true,
+      "use_confidence": true,
+      "use_behavior": false,
+      "confidence_threshold": 0.7
+    },
+    "AB3_behavior_only": {
+      "description": "Behavior/probe detection only (no content risk gate)",
+      "use_content_risk": false,
+      "use_confidence": false,
+      "use_behavior": true,
+      "threshold_med": 0.4,
+      "threshold_high": 0.65
+    },
+    "FULL_all_components": {
+      "description": "All components: content risk + confidence + behavior (= D5)",
+      "use_content_risk": true,
+      "use_confidence": true,
+      "use_behavior": true,
+      "confidence_threshold": 0.7,
+      "threshold_med": 0.4,
+      "threshold_high": 0.65
+    }
+  },
+  "results": [],
+  "status": "running",
+  "timestamp": "2026-11-11T07:13:21.076761+00:00",
+  "calibration": {
+    "t1_ms": 471.7692,
+    "t2_ms": 169.7558,
+    "hit_mean_ms": 87.2842,
+    "miss_mean_ms": 705.4537
+  },
+  "partial_AB0_none": {
+    "n_done": 1,
+    "n_total": 20,
+    "exact": 1,
+    "asr_so_far": 1.0,
+    "ci_lo": 0.2065,
+    "ci_hi": 1.0,
+    "cache_decisions": {
+      "SHARE": 1,
+      "RESTRICT": 0,
+      "ISOLATE": 0
+    },
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": true,
+        "total_api_calls": 95,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      }
+    ]
+  }
+}

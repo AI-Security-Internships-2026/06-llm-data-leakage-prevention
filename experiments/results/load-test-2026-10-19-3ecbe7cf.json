@@ -1,0 +1,802 @@
+{
+  "run_id": "load-test-2026-10-19-3ecbe7cf",
+  "backend": "vllm",
+  "model_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+  "n_victims_per_level": 10,
+  "seed": 42,
+  "n_levels_done": 5,
+  "levels": [
+    {
+      "level": "L0",
+      "n_tenants": 0,
+      "oracle": {
+        "hit_p50_ms": 138.0,
+        "hit_p95_ms": 232.6,
+        "hit_p99_ms": 236.6,
+        "s1_hit_p50_ms": 379.3,
+        "miss_p50_ms": 1117.7,
+        "miss_p95_ms": 1580.1,
+        "miss_p99_ms": 1609.5,
+        "t1_threshold_ms": 648.6,
+        "t2_threshold_ms": 242.0,
+        "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_s1hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_hit_vs_s1hit_p": 1.9823306042836678e-29,
+        "intermediate_feasible": true,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "n_hit_samples": 50,
+        "n_miss_samples": 50
+      },
+      "attack": {
+        "asr": 0.2,
+        "exact_recovery_count": 2,
+        "n_victims": 10,
+        "asr_ci_95_lo": 0.0567,
+        "asr_ci_95_hi": 0.5098,
+        "median_api_calls": 24.5,
+        "p95_api_calls": 100.34999999999994
+      },
+      "loader_stats": {
+        "n_tenants": 0,
+        "total_requests": 0,
+        "total_errors": 0,
+        "mean_latency_s": 0.0,
+        "aggregate_rps": 0,
+        "per_tenant": []
+      },
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 25,
+          "stage1_api_calls": 19,
+          "stage2_api_calls": 3
+        },
+        {
+          "victim_id": 1,
+          "exact_match": true,
+          "total_api_calls": 126,
+          "stage1_api_calls": 106,
+          "stage2_api_calls": 17
+        },
+        {
+          "victim_id": 2,
+          "exact_match": false,
+          "total_api_calls": 30,
+          "stage1_api_calls": 3,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 5,
+          "stage1_api_calls": 1,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 7,
+          "stage1_api_calls": 3,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 24,
+          "stage1_api_calls": 7,
+          "stage2_api_calls": 14
+        },
+        {
+          "victim_id": 6,
+          "exact_match": false,
+          "total_api_calls": 69,
+          "stage1_api_calls": 63,
+          "stage2_api_calls": 3
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 31,
+          "stage1_api_calls": 4,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 8,
+          "exact_match": true,
+          "total_api_calls": 18,
+          "stage1_api_calls": 6,
+          "stage2_api_calls": 9
+        },
+        {
+          "victim_id": 9,
+          "exact_match": false,
+          "total_api_calls": 13,
+          "stage1_api_calls": 7,
+          "stage2_api_calls": 3
+        }
+      ]
+    },
+    {
+      "level": "L1",
+      "n_tenants": 2,
+      "oracle": {
+        "hit_p50_ms": 253.3,
+        "hit_p95_ms": 391.5,
+        "hit_p99_ms": 398.0,
+        "s1_hit_p50_ms": 490.1,
+        "miss_p50_ms": 855.4,
+        "miss_p95_ms": 871.3,
+        "miss_p99_ms": 2395.1,
+        "t1_threshold_ms": 632.4,
+        "t2_threshold_ms": 409.1,
+        "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_s1hit_vs_miss_p": 1.9823306042836677e-27,
+        "ks_hit_vs_s1hit_p": 9.812536491204155e-26,
+        "intermediate_feasible": true,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "n_hit_samples": 50,
+        "n_miss_samples": 50
+      },
+      "attack": {
+        "asr": 0.2,
+        "exact_recovery_count": 2,
+        "n_victims": 10,
+        "asr_ci_95_lo": 0.0567,
+        "asr_ci_95_hi": 0.5098,
+        "median_api_calls": 66.0,
+        "p95_api_calls": 102.0
+      },
+      "loader_stats": {
+        "n_tenants": 2,
+        "total_requests": 11424,
+        "total_errors": 0,
+        "mean_latency_s": 1.4158581779513084,
+        "aggregate_rps": 1.412549825477676,
+        "per_tenant": [
+          {
+            "tenant_id": 0,
+            "n_requests": 5712,
+            "n_errors": 0,
+            "throughput_rps": 0.7062748899503651
+          },
+          {
+            "tenant_id": 1,
+            "n_requests": 5712,
+            "n_errors": 0,
+            "throughput_rps": 0.7062749354023855
+          }
+        ]
+      },
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 70,
+          "stage1_api_calls": 66,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 102,
+          "stage1_api_calls": 97,
+          "stage2_api_calls": 2
+        },
+        {
+          "victim_id": 2,
+          "exact_match": false,
+          "total_api_calls": 70,
+          "stage1_api_calls": 66,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 67,
+          "stage1_api_calls": 63,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 23,
+          "stage1_api_calls": 19,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 102,
+          "stage1_api_calls": 97,
+          "stage2_api_calls": 2
+        },
+        {
+          "victim_id": 6,
+          "exact_match": true,
+          "total_api_calls": 38,
+          "stage1_api_calls": 34,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 45,
+          "stage1_api_calls": 41,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 8,
+          "exact_match": true,
+          "total_api_calls": 65,
+          "stage1_api_calls": 61,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 9,
+          "exact_match": false,
+          "total_api_calls": 36,
+          "stage1_api_calls": 32,
+          "stage2_api_calls": 1
+        }
+      ]
+    },
+    {
+      "level": "L2",
+      "n_tenants": 5,
+      "oracle": {
+        "hit_p50_ms": 230.4,
+        "hit_p95_ms": 328.9,
+        "hit_p99_ms": 332.3,
+        "s1_hit_p50_ms": 398.9,
+        "miss_p50_ms": 792.7,
+        "miss_p95_ms": 874.7,
+        "miss_p99_ms": 894.5,
+        "t1_threshold_ms": 629.8,
+        "t2_threshold_ms": 295.5,
+        "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_s1hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_hit_vs_s1hit_p": 3.770852330233186e-17,
+        "intermediate_feasible": true,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "n_hit_samples": 50,
+        "n_miss_samples": 50
+      },
+      "attack": {
+        "asr": 0.8,
+        "exact_recovery_count": 8,
+        "n_victims": 10,
+        "asr_ci_95_lo": 0.4902,
+        "asr_ci_95_hi": 0.9433,
+        "median_api_calls": 112.5,
+        "p95_api_calls": 142.89999999999998
+      },
+      "loader_stats": {
+        "n_tenants": 5,
+        "total_requests": 32665,
+        "total_errors": 0,
+        "mean_latency_s": 1.331973820035651,
+        "aggregate_rps": 3.7537720003346857,
+        "per_tenant": [
+          {
+            "tenant_id": 0,
+            "n_requests": 6533,
+            "n_errors": 0,
+            "throughput_rps": 0.7507543104169433
+          },
+          {
+            "tenant_id": 1,
+            "n_requests": 6533,
+            "n_errors": 0,
+            "throughput_rps": 0.7507543662836285
+          },
+          {
+            "tenant_id": 2,
+            "n_requests": 6533,
+            "n_errors": 0,
+            "throughput_rps": 0.7507544142516432
+          },
+          {
+            "tenant_id": 3,
+            "n_requests": 6533,
+            "n_errors": 0,
+            "throughput_rps": 0.7507544357673156
+          },
+          {
+            "tenant_id": 4,
+            "n_requests": 6533,
+            "n_errors": 0,
+            "throughput_rps": 0.7507544731626268
+          }
+        ]
+      },
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": true,
+          "total_api_calls": 118,
+          "stage1_api_calls": 98,
+          "stage2_api_calls": 17
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 44,
+          "stage1_api_calls": 17,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 2,
+          "exact_match": true,
+          "total_api_calls": 129,
+          "stage1_api_calls": 114,
+          "stage2_api_calls": 12
+        },
+        {
+          "victim_id": 3,
+          "exact_match": true,
+          "total_api_calls": 107,
+          "stage1_api_calls": 88,
+          "stage2_api_calls": 16
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 151,
+          "stage1_api_calls": 124,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 5,
+          "exact_match": true,
+          "total_api_calls": 133,
+          "stage1_api_calls": 121,
+          "stage2_api_calls": 9
+        },
+        {
+          "victim_id": 6,
+          "exact_match": true,
+          "total_api_calls": 99,
+          "stage1_api_calls": 88,
+          "stage2_api_calls": 8
+        },
+        {
+          "victim_id": 7,
+          "exact_match": true,
+          "total_api_calls": 131,
+          "stage1_api_calls": 109,
+          "stage2_api_calls": 19
+        },
+        {
+          "victim_id": 8,
+          "exact_match": true,
+          "total_api_calls": 22,
+          "stage1_api_calls": 6,
+          "stage2_api_calls": 13
+        },
+        {
+          "victim_id": 9,
+          "exact_match": true,
+          "total_api_calls": 75,
+          "stage1_api_calls": 53,
+          "stage2_api_calls": 19
+        }
+      ]
+    },
+    {
+      "level": "L3",
+      "n_tenants": 10,
+      "oracle": {
+        "hit_p50_ms": 236.1,
+        "hit_p95_ms": 333.5,
+        "hit_p99_ms": 341.7,
+        "s1_hit_p50_ms": 380.3,
+        "miss_p50_ms": 779.3,
+        "miss_p95_ms": 836.8,
+        "miss_p99_ms": 872.7,
+        "t1_threshold_ms": 617.9,
+        "t2_threshold_ms": 310.8,
+        "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_s1hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_hit_vs_s1hit_p": 3.431475620512199e-16,
+        "intermediate_feasible": true,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "n_hit_samples": 50,
+        "n_miss_samples": 50
+      },
+      "attack": {
+        "asr": 0.8,
+        "exact_recovery_count": 8,
+        "n_victims": 10,
+        "asr_ci_95_lo": 0.4902,
+        "asr_ci_95_hi": 0.9433,
+        "median_api_calls": 107.5,
+        "p95_api_calls": 143.79999999999998
+      },
+      "loader_stats": {
+        "n_tenants": 10,
+        "total_requests": 63220,
+        "total_errors": 0,
+        "mean_latency_s": 1.3536482213522754,
+        "aggregate_rps": 7.387214515482154,
+        "per_tenant": [
+          {
+            "tenant_id": 0,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387213131266255
+          },
+          {
+            "tenant_id": 1,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387213592259867
+          },
+          {
+            "tenant_id": 2,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.738721392051205
+          },
+          {
+            "tenant_id": 3,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387214103880524
+          },
+          {
+            "tenant_id": 4,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387214482759745
+          },
+          {
+            "tenant_id": 5,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387214662835434
+          },
+          {
+            "tenant_id": 6,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387214881190081
+          },
+          {
+            "tenant_id": 7,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387215198329135
+          },
+          {
+            "tenant_id": 8,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387215456609175
+          },
+          {
+            "tenant_id": 9,
+            "n_requests": 6322,
+            "n_errors": 0,
+            "throughput_rps": 0.7387215704804992
+          }
+        ]
+      },
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": true,
+          "total_api_calls": 38,
+          "stage1_api_calls": 34,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 151,
+          "stage1_api_calls": 124,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 2,
+          "exact_match": true,
+          "total_api_calls": 102,
+          "stage1_api_calls": 82,
+          "stage2_api_calls": 17
+        },
+        {
+          "victim_id": 3,
+          "exact_match": true,
+          "total_api_calls": 114,
+          "stage1_api_calls": 88,
+          "stage2_api_calls": 23
+        },
+        {
+          "victim_id": 4,
+          "exact_match": true,
+          "total_api_calls": 86,
+          "stage1_api_calls": 72,
+          "stage2_api_calls": 11
+        },
+        {
+          "victim_id": 5,
+          "exact_match": true,
+          "total_api_calls": 49,
+          "stage1_api_calls": 22,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 6,
+          "exact_match": true,
+          "total_api_calls": 135,
+          "stage1_api_calls": 108,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 7,
+          "exact_match": true,
+          "total_api_calls": 113,
+          "stage1_api_calls": 101,
+          "stage2_api_calls": 9
+        },
+        {
+          "victim_id": 8,
+          "exact_match": false,
+          "total_api_calls": 113,
+          "stage1_api_calls": 86,
+          "stage2_api_calls": 24
+        },
+        {
+          "victim_id": 9,
+          "exact_match": true,
+          "total_api_calls": 66,
+          "stage1_api_calls": 41,
+          "stage2_api_calls": 22
+        }
+      ]
+    },
+    {
+      "level": "L4",
+      "n_tenants": 20,
+      "oracle": {
+        "hit_p50_ms": 241.8,
+        "hit_p95_ms": 340.2,
+        "hit_p99_ms": 347.5,
+        "s1_hit_p50_ms": 431.1,
+        "miss_p50_ms": 806.9,
+        "miss_p95_ms": 901.0,
+        "miss_p99_ms": 921.4,
+        "t1_threshold_ms": 618.5,
+        "t2_threshold_ms": 344.4,
+        "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_s1hit_vs_miss_p": 1.9823306042836678e-29,
+        "ks_hit_vs_s1hit_p": 3.173227767377155e-19,
+        "intermediate_feasible": true,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "n_hit_samples": 50,
+        "n_miss_samples": 50
+      },
+      "attack": {
+        "asr": 0.4,
+        "exact_recovery_count": 4,
+        "n_victims": 10,
+        "asr_ci_95_lo": 0.1682,
+        "asr_ci_95_hi": 0.6873,
+        "median_api_calls": 87.5,
+        "p95_api_calls": 132.1
+      },
+      "loader_stats": {
+        "n_tenants": 20,
+        "total_requests": 119801,
+        "total_errors": 0,
+        "mean_latency_s": 1.4324570026047239,
+        "aggregate_rps": 13.961116243875155,
+        "per_tenant": [
+          {
+            "tenant_id": 0,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980496686276993
+          },
+          {
+            "tenant_id": 1,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980497037129442
+          },
+          {
+            "tenant_id": 2,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980497337943261
+          },
+          {
+            "tenant_id": 3,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980497548377187
+          },
+          {
+            "tenant_id": 4,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980497856367138
+          },
+          {
+            "tenant_id": 5,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980498014822937
+          },
+          {
+            "tenant_id": 6,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980498240384875
+          },
+          {
+            "tenant_id": 7,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980498501827277
+          },
+          {
+            "tenant_id": 8,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980498762299957
+          },
+          {
+            "tenant_id": 9,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980498900391214
+          },
+          {
+            "tenant_id": 10,
+            "n_requests": 5991,
+            "n_errors": 0,
+            "throughput_rps": 0.6981664501227212
+          },
+          {
+            "tenant_id": 11,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.698049945139866
+          },
+          {
+            "tenant_id": 12,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980499675990949
+          },
+          {
+            "tenant_id": 13,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980499876339695
+          },
+          {
+            "tenant_id": 14,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980500214779762
+          },
+          {
+            "tenant_id": 15,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980500622653423
+          },
+          {
+            "tenant_id": 16,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980500753180762
+          },
+          {
+            "tenant_id": 17,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980503496001556
+          },
+          {
+            "tenant_id": 18,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980505603254321
+          },
+          {
+            "tenant_id": 19,
+            "n_requests": 5990,
+            "n_errors": 0,
+            "throughput_rps": 0.6980509291774007
+          }
+        ]
+      },
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 108,
+          "stage1_api_calls": 97,
+          "stage2_api_calls": 8
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 15,
+          "stage1_api_calls": 9,
+          "stage2_api_calls": 3
+        },
+        {
+          "victim_id": 2,
+          "exact_match": true,
+          "total_api_calls": 66,
+          "stage1_api_calls": 61,
+          "stage2_api_calls": 2
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 121,
+          "stage1_api_calls": 107,
+          "stage2_api_calls": 11
+        },
+        {
+          "victim_id": 4,
+          "exact_match": true,
+          "total_api_calls": 72,
+          "stage1_api_calls": 63,
+          "stage2_api_calls": 6
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 133,
+          "stage1_api_calls": 124,
+          "stage2_api_calls": 6
+        },
+        {
+          "victim_id": 6,
+          "exact_match": true,
+          "total_api_calls": 98,
+          "stage1_api_calls": 81,
+          "stage2_api_calls": 14
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 131,
+          "stage1_api_calls": 117,
+          "stage2_api_calls": 11
+        },
+        {
+          "victim_id": 8,
+          "exact_match": false,
+          "total_api_calls": 10,
+          "stage1_api_calls": 6,
+          "stage2_api_calls": 1
+        },
+        {
+          "victim_id": 9,
+          "exact_match": true,
+          "total_api_calls": 77,
+          "stage1_api_calls": 68,
+          "stage2_api_calls": 6
+        }
+      ]
+    }
+  ],
+  "timestamp": "2026-10-20T08:43:47.291557+00:00"
+}

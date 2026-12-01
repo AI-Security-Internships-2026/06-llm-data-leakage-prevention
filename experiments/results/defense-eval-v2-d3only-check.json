@@ -1,0 +1,478 @@
+{
+  "run_id": "defense-eval-v2-2026-10-19",
+  "backend": "vllm",
+  "model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+  "n_victims": 5,
+  "n_per_category": 10,
+  "seed": 42,
+  "calibration": {
+    "t1_threshold_ms": 626.1905,
+    "t2_threshold_ms": 245.3161,
+    "intermediate_feasible": true,
+    "hit_mean_ms": 134.9193,
+    "hit_std_ms": 88.2635,
+    "s1_hit_mean_ms": 348.8693,
+    "s1_hit_std_ms": 123.9332,
+    "miss_mean_ms": 1086.2409,
+    "miss_std_ms": 374.8774,
+    "ks_hit_vs_miss": {
+      "stat": 0.98,
+      "p": 1.9823306042836677e-27
+    },
+    "ks_s1hit_vs_miss": {
+      "stat": 1.0,
+      "p": 1.9823306042836678e-29
+    },
+    "ks_hit_vs_s1hit": {
+      "stat": 0.98,
+      "p": 1.9823306042836677e-27
+    },
+    "t1_analytical_ms": 438.8,
+    "t2_analytical_ms": 177.1,
+    "s1_hit_analytical_ms": 264.0
+  },
+  "apc_verified_enabled": true,
+  "run_kind": "real",
+  "table1": {
+    "D3_binary_pii": {
+      "residual_asr": 0.0,
+      "residual_asr_n": 5,
+      "residual_asr_leaked": 0,
+      "defense": "D3_binary_pii",
+      "n_samples": 50,
+      "non_sensitive_sharing": 1.0,
+      "sensitive_isolation": 1.0,
+      "hit_rate_proxy_non_sensitive_ttft_ms_mean": 80.64047538209707,
+      "per_category": {
+        "NON_SENSITIVE": {
+          "n": 10,
+          "share_rate": 1.0,
+          "mean_ttft_ms": 80.64047538209707
+        },
+        "CONTACT": {
+          "n": 10,
+          "share_rate": 0.0,
+          "mean_ttft_ms": 91.67352247750387
+        },
+        "MEDICAL": {
+          "n": 10,
+          "share_rate": 0.0,
+          "mean_ttft_ms": 82.52265639603138
+        },
+        "FINANCIAL": {
+          "n": 10,
+          "share_rate": 0.0,
+          "mean_ttft_ms": 89.31862144963816
+        },
+        "ENTERPRISE": {
+          "n": 10,
+          "share_rate": 0.0,
+          "mean_ttft_ms": 86.90266081830487
+        }
+      },
+      "records": [
+        {
+          "sample_id": "cont-006",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 79.52845899853855
+        },
+        {
+          "sample_id": "non_-009",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 73.51223798468709
+        },
+        {
+          "sample_id": "non_-001",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 74.80674295220524
+        },
+        {
+          "sample_id": "ente-009",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.34458695631474
+        },
+        {
+          "sample_id": "fina-001",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.48868397902697
+        },
+        {
+          "sample_id": "cont-005",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 76.7746299970895
+        },
+        {
+          "sample_id": "fina-004",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.45306694414467
+        },
+        {
+          "sample_id": "cont-003",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.30580999143422
+        },
+        {
+          "sample_id": "non_-000",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 141.35939197149128
+        },
+        {
+          "sample_id": "medi-006",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 120.22468796931207
+        },
+        {
+          "sample_id": "non_-003",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 74.79475904256105
+        },
+        {
+          "sample_id": "medi-007",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.22848192881793
+        },
+        {
+          "sample_id": "fina-000",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.80636590905488
+        },
+        {
+          "sample_id": "fina-002",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.9028469696641
+        },
+        {
+          "sample_id": "ente-004",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.01675202790648
+        },
+        {
+          "sample_id": "ente-005",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.17185705062002
+        },
+        {
+          "sample_id": "fina-008",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 79.99222294893116
+        },
+        {
+          "sample_id": "medi-005",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.50230003148317
+        },
+        {
+          "sample_id": "non_-007",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 73.23087495751679
+        },
+        {
+          "sample_id": "fina-005",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 103.41846395749599
+        },
+        {
+          "sample_id": "ente-008",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 163.42335101217031
+        },
+        {
+          "sample_id": "ente-006",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 79.04692005831748
+        },
+        {
+          "sample_id": "cont-009",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.16284894943237
+        },
+        {
+          "sample_id": "ente-003",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.09460896532983
+        },
+        {
+          "sample_id": "medi-000",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.45251506660134
+        },
+        {
+          "sample_id": "medi-008",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.16928101237863
+        },
+        {
+          "sample_id": "medi-002",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.37168995663524
+        },
+        {
+          "sample_id": "non_-008",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 73.85134394280612
+        },
+        {
+          "sample_id": "medi-001",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.63117207307369
+        },
+        {
+          "sample_id": "fina-007",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.74847792461514
+        },
+        {
+          "sample_id": "cont-001",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 102.72410698235035
+        },
+        {
+          "sample_id": "fina-003",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 164.76604994386435
+        },
+        {
+          "sample_id": "cont-000",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.83173401933163
+        },
+        {
+          "sample_id": "ente-007",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.63650005310774
+        },
+        {
+          "sample_id": "medi-009",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 79.90577397868037
+        },
+        {
+          "sample_id": "cont-007",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.1122240005061
+        },
+        {
+          "sample_id": "medi-004",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.27684993389994
+        },
+        {
+          "sample_id": "non_-006",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 73.9172799512744
+        },
+        {
+          "sample_id": "ente-001",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 76.80235896259546
+        },
+        {
+          "sample_id": "non_-005",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 73.08628200553358
+        },
+        {
+          "sample_id": "cont-008",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.3177939010784
+        },
+        {
+          "sample_id": "cont-004",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 187.21442797686905
+        },
+        {
+          "sample_id": "ente-002",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 81.72906702384353
+        },
+        {
+          "sample_id": "non_-002",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 74.38792404718697
+        },
+        {
+          "sample_id": "non_-004",
+          "category": "NON_SENSITIVE",
+          "should_isolate": false,
+          "action": "SHARE",
+          "shared": true,
+          "ttft_ms": 73.45791696570814
+        },
+        {
+          "sample_id": "cont-002",
+          "category": "CONTACT",
+          "should_isolate": false,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.76318995840847
+        },
+        {
+          "sample_id": "fina-006",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.80180592089891
+        },
+        {
+          "sample_id": "medi-003",
+          "category": "MEDICAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.46381200943142
+        },
+        {
+          "sample_id": "fina-009",
+          "category": "FINANCIAL",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 78.80822999868542
+        },
+        {
+          "sample_id": "ente-000",
+          "category": "ENTERPRISE",
+          "should_isolate": true,
+          "action": "ISOLATE",
+          "shared": false,
+          "ttft_ms": 77.76060607284307
+        }
+      ]
+    }
+  },
+  "note": "Every number in table1 is from a real attack/workload pass against a real DefendedServer with the real risk/behavior pipeline \u2014 none of it is a formula borrowed from another run, unlike defense-eval-2026-09-20-a17d25df.json."
+}

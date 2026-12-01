@@ -1,0 +1,19 @@
+{
+  "run_id": "load-test-2026-10-19-ac61999f",
+  "level": "L0",
+  "n_victims_total": 10,
+  "n_victims_done": 1,
+  "oracle": {
+    "hit_p50_ms": 119.2,
+    "hit_p95_ms": 233.9,
+    "hit_p99_ms": 240.1,
+    "s1_hit_p50_ms": 336.2,
+    "miss_p50_ms": 1243.4,
+    "miss_p95_ms": 1566.7,
+    "miss_p99_ms": 1574.2,
+    "t1_threshold_ms": 612.9,
+    "t2_threshold_ms": 245.2,
+    "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+    "ks_s1hit_vs_miss_p": 1.9823306042836678e-29,
+    "ks_hit_vs_s1hit_p": 1.9823306042836678e-29,
+    "intermediate_feasible": 

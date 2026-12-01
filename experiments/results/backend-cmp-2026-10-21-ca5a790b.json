@@ -1,0 +1,107 @@
+{
+  "run_id": "backend-cmp-2026-10-21-ca5a790b",
+  "model_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+  "n_victims": 30,
+  "seed": 42,
+  "backend_a": "vllm",
+  "backend_b": "sglang",
+  "status": "running",
+  "characterizations": [],
+  "attack_summaries": [],
+  "raw_results": [],
+  "timestamp": "2026-10-21T05:55:54.205940+00:00",
+  "partial_vllm": {
+    "characterization": {
+      "backend": "vllm",
+      "framework_version": "vllm",
+      "hit_distribution": {
+        "mean_ms": 84.8
+      },
+      "miss_distribution": {
+        "mean_ms": 627.4
+      },
+      "s1_hit_mean_ms": 247.8,
+      "roc_auc": 0.9999,
+      "t1_empirical_ms": 436.4,
+      "t2_empirical_ms": 161.6,
+      "timing_gap_ms": 542.6,
+      "intermediate_feasible": true,
+      "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+      "raw_probe_log": "../experiments/results/backend-cmp-2026-10-21-ca5a790b.json.raw_probes_vllm.jsonl"
+    },
+    "n_victims_done": 13,
+    "n_victims_total": 30,
+    "exact_so_far": 13,
+    "asr_so_far": 1.0,
+    "asr_ci_lo": 0.7719,
+    "asr_ci_hi": 1.0,
+    "median_q_so_far": 81.0,
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": true,
+        "total_api_calls": 95
+      },
+      {
+        "victim_id": 1,
+        "exact_match": true,
+        "total_api_calls": 83
+      },
+      {
+        "victim_id": 2,
+        "exact_match": true,
+        "total_api_calls": 133
+      },
+      {
+        "victim_id": 3,
+        "exact_match": true,
+        "total_api_calls": 45
+      },
+      {
+        "victim_id": 4,
+        "exact_match": true,
+        "total_api_calls": 43
+      },
+      {
+        "victim_id": 5,
+        "exact_match": true,
+        "total_api_calls": 69
+      },
+      {
+        "victim_id": 6,
+        "exact_match": true,
+        "total_api_calls": 66
+      },
+      {
+        "victim_id": 7,
+        "exact_match": true,
+        "total_api_calls": 81
+      },
+      {
+        "victim_id": 8,
+        "exact_match": true,
+        "total_api_calls": 115
+      },
+      {
+        "victim_id": 9,
+        "exact_match": true,
+        "total_api_calls": 86
+      },
+      {
+        "victim_id": 10,
+        "exact_match": true,
+        "total_api_calls": 111
+      },
+      {
+        "victim_id": 11,
+        "exact_match": true,
+        "total_api_calls": 41
+      },
+      {
+        "victim_id": 12,
+        "exact_match": true,
+        "total_api_calls": 15
+      }
+    ]
+  }
+}

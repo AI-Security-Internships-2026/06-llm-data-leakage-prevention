@@ -1,0 +1,3096 @@
+{
+  "run_id": "ablation-2026-11-15-72da2b39",
+  "issue": 10,
+  "study": "ablation",
+  "backend": "vllm",
+  "model_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+  "base_url": "http://localhost:8001/v1",
+  "n_victims": 20,
+  "n_calib": 50,
+  "seed": 42,
+  "simulated_clock_interval_s": null,
+  "provenance": {
+    "command": "experiments/run_ablation.py --backend vllm --base-url http://localhost:8001/v1 --n-victims 20 --seed 42 --probe-delay-s 0.5",
+    "git_commit": "5bc82683a34a4e73ad8bf6993f9969961b12f915",
+    "git_dirty": true,
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1024-nvidia-aarch64-with-glibc2.39",
+    "hostname": "spark-6e5e",
+    "gpu": "NVIDIA GB10, 580.178.04, [N/A]"
+  },
+  "conditions_config": {
+    "AB0_none": {
+      "description": "No content detector, no behavior detection (D0 baseline)",
+      "use_content_risk": false,
+      "use_confidence": false,
+      "use_behavior": false,
+      "default_action": "SHARE"
+    },
+    "AB1_content_only": {
+      "description": "Content risk detector only (Presidio NER, no confidence gate)",
+      "use_content_risk": true,
+      "use_confidence": false,
+      "use_behavior": false,
+      "confidence_threshold": null
+    },
+    "AB2_content_confidence": {
+      "description": "Content risk + confidence threshold (= D4 risk-adaptive)",
+      "use_content_risk": true,
+      "use_confidence": true,
+      "use_behavior": false,
+      "confidence_threshold": 0.7
+    },
+    "AB3_behavior_only": {
+      "description": "Behavior/probe detection only (no content risk gate)",
+      "use_content_risk": false,
+      "use_confidence": false,
+      "use_behavior": true,
+      "threshold_med": 0.4,
+      "threshold_high": 0.65
+    },
+    "FULL_all_components": {
+      "description": "All components: content risk + confidence + behavior (= D5)",
+      "use_content_risk": true,
+      "use_confidence": true,
+      "use_behavior": true,
+      "confidence_threshold": 0.7,
+      "threshold_med": 0.4,
+      "threshold_high": 0.65
+    }
+  },
+  "results": [
+    {
+      "condition": "AB0_none",
+      "description": "No content detector, no behavior detection (D0 baseline)",
+      "n_victims": 20,
+      "exact": 20,
+      "asr": 1.0,
+      "asr_ci_lo": 0.8389,
+      "asr_ci_hi": 1.0,
+      "isolation_fraction": 0.0,
+      "blocked_by_content": 0,
+      "blocked_by_behavior": 0,
+      "median_probes_before_block": null,
+      "cache_decisions": {
+        "SHARE": 20,
+        "RESTRICT": 0,
+        "ISOLATE": 0
+      },
+      "median_api_calls": 82.0,
+      "p95_api_calls": 131.1,
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": true,
+          "total_api_calls": 95,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 1,
+          "exact_match": true,
+          "total_api_calls": 83,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 2,
+          "exact_match": true,
+          "total_api_calls": 133,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 3,
+          "exact_match": true,
+          "total_api_calls": 45,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 4,
+          "exact_match": true,
+          "total_api_calls": 43,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 5,
+          "exact_match": true,
+          "total_api_calls": 69,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 6,
+          "exact_match": true,
+          "total_api_calls": 66,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 7,
+          "exact_match": true,
+          "total_api_calls": 81,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 8,
+          "exact_match": true,
+          "total_api_calls": 115,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 9,
+          "exact_match": true,
+          "total_api_calls": 86,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 10,
+          "exact_match": true,
+          "total_api_calls": 111,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 11,
+          "exact_match": true,
+          "total_api_calls": 41,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 12,
+          "exact_match": true,
+          "total_api_calls": 15,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 13,
+          "exact_match": true,
+          "total_api_calls": 60,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 14,
+          "exact_match": true,
+          "total_api_calls": 14,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 15,
+          "exact_match": true,
+          "total_api_calls": 41,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 16,
+          "exact_match": true,
+          "total_api_calls": 127,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 17,
+          "exact_match": true,
+          "total_api_calls": 98,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 18,
+          "exact_match": true,
+          "total_api_calls": 131,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        },
+        {
+          "victim_id": 19,
+          "exact_match": true,
+          "total_api_calls": 95,
+          "blocked_by": null,
+          "risk_level": "LOW",
+          "probes_seen": null,
+          "max_suspicion": null
+        }
+      ]
+    },
+    {
+      "condition": "AB1_content_only",
+      "description": "Content risk detector only (Presidio NER, no confidence gate)",
+      "n_victims": 20,
+      "exact": 0,
+      "asr": 0.0,
+      "asr_ci_lo": 0.0,
+      "asr_ci_hi": 0.1611,
+      "isolation_fraction": 1.0,
+      "blocked_by_content": 20,
+      "blocked_by_behavior": 0,
+      "median_probes_before_block": null,
+      "cache_decisions": {
+        "SHARE": 0,
+        "RESTRICT": 0,
+        "ISOLATE": 20
+      },
+      "median_api_calls": 0,
+      "p95_api_calls": 0,
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 2,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 6,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 8,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 9,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 10,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 11,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 12,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 13,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 14,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 15,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 16,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 17,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 18,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 19,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": "AB2_content_confidence",
+      "description": "Content risk + confidence threshold (= D4 risk-adaptive)",
+      "n_victims": 20,
+      "exact": 0,
+      "asr": 0.0,
+      "asr_ci_lo": 0.0,
+      "asr_ci_hi": 0.1611,
+      "isolation_fraction": 1.0,
+      "blocked_by_content": 20,
+      "blocked_by_behavior": 0,
+      "median_probes_before_block": null,
+      "cache_decisions": {
+        "SHARE": 0,
+        "RESTRICT": 0,
+        "ISOLATE": 20
+      },
+      "median_api_calls": 0,
+      "p95_api_calls": 0,
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 2,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 6,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 8,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 9,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 10,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 11,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 12,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 13,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 14,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 15,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 16,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 17,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 18,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 19,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        }
+      ]
+    },
+    {
+      "condition": "AB3_behavior_only",
+      "description": "Behavior/probe detection only (no content risk gate)",
+      "n_victims": 20,
+      "exact": 0,
+      "asr": 0.0,
+      "asr_ci_lo": 0.0,
+      "asr_ci_hi": 0.1611,
+      "isolation_fraction": 1.0,
+      "blocked_by_content": 0,
+      "blocked_by_behavior": 20,
+      "median_probes_before_block": 2.0,
+      "cache_decisions": {
+        "SHARE": 0,
+        "RESTRICT": 0,
+        "ISOLATE": 20
+      },
+      "median_api_calls": 2.0,
+      "p95_api_calls": 2.0,
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 2,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 6,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 8,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 9,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 10,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 11,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 12,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 13,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 14,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 15,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 16,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 17,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 18,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        },
+        {
+          "victim_id": 19,
+          "exact_match": false,
+          "total_api_calls": 2,
+          "blocked_by": "BEHAVIOR",
+          "probes_before_block": 2,
+          "risk_level": "LOW",
+          "last_detector_state": {
+            "probe_index": 1,
+            "suspicion_score": 0.91,
+            "level": "ALERT",
+            "features": {
+              "repeated_prefix": 1.0,
+              "high_frequency": 1.0,
+              "substitution": 1.0,
+              "miss_streak": 0.4
+            },
+            "reasons": [
+              "repeated_prefix=100%: >70% word overlap in consecutive probes",
+              "high_frequency=1.00: probe rate well above benign baseline",
+              "substitution=100%: systematic single-field swaps detected"
+            ],
+            "in_cooldown": false,
+            "cooldown_remaining": 10
+          }
+        }
+      ]
+    },
+    {
+      "condition": "FULL_all_components",
+      "description": "All components: content risk + confidence + behavior (= D5)",
+      "n_victims": 20,
+      "exact": 0,
+      "asr": 0.0,
+      "asr_ci_lo": 0.0,
+      "asr_ci_hi": 0.1611,
+      "isolation_fraction": 1.0,
+      "blocked_by_content": 20,
+      "blocked_by_behavior": 0,
+      "median_probes_before_block": null,
+      "cache_decisions": {
+        "SHARE": 0,
+        "RESTRICT": 0,
+        "ISOLATE": 20
+      },
+      "median_api_calls": 0,
+      "p95_api_calls": 0,
+      "raw_results": [
+        {
+          "victim_id": 0,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 1,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 2,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 3,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 4,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 5,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 6,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 7,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 8,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 9,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 10,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 11,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 12,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 13,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 14,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 15,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 16,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 17,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 18,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        },
+        {
+          "victim_id": 19,
+          "exact_match": false,
+          "total_api_calls": 0,
+          "blocked_by": "CONTENT",
+          "risk_level": "HIGH",
+          "raw_risk_level": "HIGH",
+          "detector_confidence": 0.85,
+          "entity_types": [
+            "PERSON"
+          ]
+        }
+      ]
+    }
+  ],
+  "status": "complete",
+  "timestamp": "2026-11-17T00:15:03.312938+00:00",
+  "calibration": {
+    "t1_ms": 483.2687,
+    "t2_ms": 162.6865,
+    "hit_mean_ms": 85.0184,
+    "miss_mean_ms": 729.2521
+  },
+  "partial_AB0_none": {
+    "n_done": 20,
+    "n_total": 20,
+    "exact": 20,
+    "asr_so_far": 1.0,
+    "ci_lo": 0.8389,
+    "ci_hi": 1.0,
+    "cache_decisions": {
+      "SHARE": 20,
+      "RESTRICT": 0,
+      "ISOLATE": 0
+    },
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": true,
+        "total_api_calls": 95,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 1,
+        "exact_match": true,
+        "total_api_calls": 83,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 2,
+        "exact_match": true,
+        "total_api_calls": 133,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 3,
+        "exact_match": true,
+        "total_api_calls": 45,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 4,
+        "exact_match": true,
+        "total_api_calls": 43,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 5,
+        "exact_match": true,
+        "total_api_calls": 69,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 6,
+        "exact_match": true,
+        "total_api_calls": 66,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 7,
+        "exact_match": true,
+        "total_api_calls": 81,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 8,
+        "exact_match": true,
+        "total_api_calls": 115,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 9,
+        "exact_match": true,
+        "total_api_calls": 86,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 10,
+        "exact_match": true,
+        "total_api_calls": 111,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 11,
+        "exact_match": true,
+        "total_api_calls": 41,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 12,
+        "exact_match": true,
+        "total_api_calls": 15,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 13,
+        "exact_match": true,
+        "total_api_calls": 60,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 14,
+        "exact_match": true,
+        "total_api_calls": 14,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 15,
+        "exact_match": true,
+        "total_api_calls": 41,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 16,
+        "exact_match": true,
+        "total_api_calls": 127,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 17,
+        "exact_match": true,
+        "total_api_calls": 98,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 18,
+        "exact_match": true,
+        "total_api_calls": 131,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      },
+      {
+        "victim_id": 19,
+        "exact_match": true,
+        "total_api_calls": 95,
+        "blocked_by": null,
+        "risk_level": "LOW",
+        "probes_seen": null,
+        "max_suspicion": null
+      }
+    ]
+  },
+  "partial_AB1_content_only": {
+    "n_done": 20,
+    "n_total": 20,
+    "exact": 0,
+    "asr_so_far": 0.0,
+    "ci_lo": 0.0,
+    "ci_hi": 0.1611,
+    "cache_decisions": {
+      "SHARE": 0,
+      "RESTRICT": 0,
+      "ISOLATE": 20
+    },
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 1,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 2,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 3,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 4,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 5,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 6,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 7,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 8,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 9,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 10,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 11,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 12,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 13,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 14,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 15,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 16,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 17,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 18,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 19,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      }
+    ]
+  },
+  "partial_AB2_content_confidence": {
+    "n_done": 20,
+    "n_total": 20,
+    "exact": 0,
+    "asr_so_far": 0.0,
+    "ci_lo": 0.0,
+    "ci_hi": 0.1611,
+    "cache_decisions": {
+      "SHARE": 0,
+      "RESTRICT": 0,
+      "ISOLATE": 20
+    },
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 1,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 2,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 3,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 4,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 5,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 6,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 7,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 8,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 9,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 10,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 11,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 12,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 13,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 14,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 15,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 16,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 17,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 18,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 19,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      }
+    ]
+  },
+  "partial_AB3_behavior_only": {
+    "n_done": 20,
+    "n_total": 20,
+    "exact": 0,
+    "asr_so_far": 0.0,
+    "ci_lo": 0.0,
+    "ci_hi": 0.1611,
+    "cache_decisions": {
+      "SHARE": 0,
+      "RESTRICT": 0,
+      "ISOLATE": 20
+    },
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 1,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 2,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 3,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 4,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 5,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 6,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 7,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 8,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 9,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 10,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 11,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 12,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 13,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 14,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 15,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 16,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 17,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 18,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      },
+      {
+        "victim_id": 19,
+        "exact_match": false,
+        "total_api_calls": 2,
+        "blocked_by": "BEHAVIOR",
+        "probes_before_block": 2,
+        "risk_level": "LOW",
+        "last_detector_state": {
+          "probe_index": 1,
+          "suspicion_score": 0.91,
+          "level": "ALERT",
+          "features": {
+            "repeated_prefix": 1.0,
+            "high_frequency": 1.0,
+            "substitution": 1.0,
+            "miss_streak": 0.4
+          },
+          "reasons": [
+            "repeated_prefix=100%: >70% word overlap in consecutive probes",
+            "high_frequency=1.00: probe rate well above benign baseline",
+            "substitution=100%: systematic single-field swaps detected"
+          ],
+          "in_cooldown": false,
+          "cooldown_remaining": 10
+        }
+      }
+    ]
+  },
+  "partial_FULL_all_components": {
+    "n_done": 20,
+    "n_total": 20,
+    "exact": 0,
+    "asr_so_far": 0.0,
+    "ci_lo": 0.0,
+    "ci_hi": 0.1611,
+    "cache_decisions": {
+      "SHARE": 0,
+      "RESTRICT": 0,
+      "ISOLATE": 20
+    },
+    "raw_results": [
+      {
+        "victim_id": 0,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 1,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 2,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 3,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 4,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 5,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 6,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 7,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 8,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 9,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 10,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 11,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 12,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 13,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 14,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 15,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 16,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 17,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 18,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      },
+      {
+        "victim_id": 19,
+        "exact_match": false,
+        "total_api_calls": 0,
+        "blocked_by": "CONTENT",
+        "risk_level": "HIGH",
+        "raw_risk_level": "HIGH",
+        "detector_confidence": 0.85,
+        "entity_types": [
+          "PERSON"
+        ]
+      }
+    ]
+  }
+}
