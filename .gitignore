@@ -67,4 +67,4 @@ experiments/results/*.png
 experiments/results/*.pdf
 
 
-*.jsonl
+# *.jsonl  -- removed 2026-12-02: raw probe/trial logs are research evidence and must be committed (Issues #17, #20, #21, #25)
