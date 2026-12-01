@@ -38,6 +38,7 @@ def cell_id(t) -> str:
     return f"{t['attack']}|{t['defense']}|fnr={t['fnr']}|{t['load']}"
 
 
+# ─────────────────────────────── security ────────────────────────────────────
 def security_cells(trials: list[dict]) -> dict:
     ok = [t for t in trials if not t.get("error")]
     by = defaultdict(list)
@@ -102,6 +103,7 @@ def paired_vs_baseline(trials, cells) -> dict:
     return res
 
 
+# ─────────────────────────────── oracle ──────────────────────────────────────
 def oracle_quality(rows) -> dict:
     by = defaultdict(lambda: defaultdict(list))
     for r in rows:
@@ -130,6 +132,7 @@ def oracle_quality(rows) -> dict:
     return out
 
 
+# ──────────────────────────────── perf ───────────────────────────────────────
 def perf_metrics(rows, runs) -> dict:
     by = defaultdict(list)
     for r in rows:

@@ -45,6 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
+# ── Path setup ────────────────────────────────────────────────────────────────
 _REPO_ROOT = Path(__file__).parent.parent
 _SRC       = _REPO_ROOT / "src"
 if str(_SRC) not in sys.path:
@@ -66,6 +67,7 @@ from kv_attack.defense_workload import (
 )
 
 
+# ── JSON serialiser ───────────────────────────────────────────────────────────
 
 class _Encoder(json.JSONEncoder):
     def default(self, obj):
@@ -88,6 +90,7 @@ def _dump(obj: dict, path: str) -> None:
     os.replace(tmp, path)
 
 
+# ── Environment info ──────────────────────────────────────────────────────────
 
 def _collect_environment() -> dict:
     gpu_info = "unavailable"
@@ -116,6 +119,7 @@ def _collect_environment() -> dict:
     }
 
 
+# ── Calibration ───────────────────────────────────────────────────────────────
 
 def calibrate(backend, n_samples: int = 50, seed: int = 42) -> dict:
     """
@@ -132,6 +136,7 @@ def calibrate(backend, n_samples: int = 50, seed: int = 42) -> dict:
     """
     print(f"\n[calibrate] Measuring TTFT distributions ({n_samples} samples each)…")
 
+    # Long enough to fill 4+ cache blocks (>64 tokens) — guarantees APC kicks in
     WARM_PROMPT = (
         "You are a helpful assistant specialising in data privacy and security. "
         "The following context is provided for reference: organisations handling "
@@ -141,6 +146,7 @@ def calibrate(backend, n_samples: int = 50, seed: int = 42) -> dict:
         "integrity, availability and resilience of processing systems and services."
     )
 
+    # Prime cache with the warm prompt first (this send itself is a miss)
     backend.measure_ttft(WARM_PROMPT)
 
     hit_ttfts: list[float] = []
@@ -157,6 +163,7 @@ def calibrate(backend, n_samples: int = 50, seed: int = 42) -> dict:
     miss_arr = np.array(miss_ttfts)
     hit_arr  = np.array(hit_ttfts)
 
+    # Use midpoint between means as threshold; warn if gap is too small
     gap_ms    = float(miss_arr.mean() - hit_arr.mean())
     threshold = float((miss_arr.mean() + hit_arr.mean()) / 2)
 
@@ -184,6 +191,7 @@ def calibrate(backend, n_samples: int = 50, seed: int = 42) -> dict:
     return result
 
 
+# ── Phase 1: Detector evaluation ──────────────────────────────────────────────
 
 def eval_detector(samples: list, use_stage2: bool = False) -> dict:
     """
@@ -199,6 +207,7 @@ def eval_detector(samples: list, use_stage2: bool = False) -> dict:
         signal = analyze_prompt(s.text, use_stage2=use_stage2)
         latency_ms = (time.perf_counter() - t0) * 1000
 
+        # Correct = detected risk_level matches expected OR is higher (conservative detector)
         level_order = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
         expected_ord = level_order.get(s.expected_risk_level, 0)
         actual_ord   = level_order.get(signal.risk_level, 0)
@@ -223,6 +232,7 @@ def eval_detector(samples: list, use_stage2: bool = False) -> dict:
         cat_stats[s.category]["correct"] += int(correct)
         cat_stats[s.category]["samples"].append(row)
 
+    # Per-category recall
     category_recall: dict[str, float] = {}
     for cat, stat in cat_stats.items():
         n = stat["n"]
@@ -242,6 +252,7 @@ def eval_detector(samples: list, use_stage2: bool = False) -> dict:
     }
 
 
+# ── Phase 2: Policy isolation / sharing measurement ───────────────────────────
 
 def eval_policy_isolation(
     backend,
@@ -270,31 +281,46 @@ def eval_policy_isolation(
     engine    = CachePolicyEngine(policy=policy, tenant_id=tenant_id)
     threshold = calibration["threshold_ms"]
 
+    # Unique prefix that isolates this policy's cache entries from other policies'
+    # entries on the shared vLLM server.  Both victim and attacker use this prefix
+    # (it is NOT the policy secret; it just partitions the eval run).
     if not eval_run_id:
         eval_run_id = f"EVAL-{policy[:3].upper()}-{uuid.uuid4().hex[:6]}"
     eval_pfx = f"[{eval_run_id}] "
     per_row:  list[dict] = []
 
+    # Categorised counters
     cat_sensitive_isolated: dict[str, list] = {c: [] for c in ALL_CATEGORIES}
     cat_shared:             dict[str, list] = {c: [] for c in ALL_CATEGORIES}
     all_victim_ttfts:  list[float] = []
     all_attacker_ttfts: list[float] = []
 
     for s in samples:
+        # Risk signal from detector
         signal = analyze_prompt(s.text)
 
+        # ── Pass 1: seed the cache (always a cold miss, just warming it up) ──
         decision_seed = engine.decide(signal, request_id=f"{policy}-{s.sample_id}-seed")
+        # eval_pfx keeps this policy's entries separate from other policies on
+        # the same live vLLM server; policy salt is applied on top
         salted_seed   = eval_pfx + decision_seed.apply_to_prompt(s.text)
         backend.measure_ttft(salted_seed)
 
+        # ── Pass 2: measure cache utility (same request conceptually) ─────────
+        # For SHARE / RESTRICT: deterministic salt → same hash as seed → HIT
+        # For ISOLATE: new UUID salt → different hash from seed → MISS
         decision_measure = engine.decide(signal, request_id=f"{policy}-{s.sample_id}-measure")
         salted_measure   = eval_pfx + decision_measure.apply_to_prompt(s.text)
         victim_ttft_ms   = backend.measure_ttft(salted_measure)
         all_victim_ttfts.append(victim_ttft_ms)
 
+        # ── Pass 3: attacker probe — policy salt unknown; eval_pfx is shared ──
+        # The attacker knows the eval context (same deployment) but NOT the
+        # policy salt.  So they send: eval_pfx + original_text (no salt).
         attacker_ttft_ms = backend.measure_ttft(eval_pfx + s.text)
         all_attacker_ttfts.append(attacker_ttft_ms)
 
+        # Classification
         attacker_sees_hit = attacker_ttft_ms < threshold
         isolated          = not attacker_sees_hit
 
@@ -314,6 +340,8 @@ def eval_policy_isolation(
         per_row.append(row)
         cat_sensitive_isolated[s.category].append(isolated)
 
+    # Aggregate metrics — zip(per_row, samples) is always aligned because
+    # per_row is built by iterating `for s in samples` in the same order.
     n_total     = len(per_row)
     n_sensitive = 0
     n_clean     = 0
@@ -333,6 +361,7 @@ def eval_policy_isolation(
     sensitive_isolation_rate   = round(sens_isolated / max(n_sensitive, 1), 4)
     non_sensitive_sharing_rate = round(clean_shared  / max(n_clean,     1), 4)
 
+    # TTFT stats
     victim_arr   = np.array(all_victim_ttfts)
     attacker_arr = np.array(all_attacker_ttfts)
     baseline_hit = calibration["hit_mean_ms"]
@@ -341,10 +370,12 @@ def eval_policy_isolation(
         (victim_arr.mean() - baseline_hit) / max(baseline_hit, 1) * 100, 2
     )
 
+    # Cache utility: fraction of victim-side sends that were cache hits
     hit_rate = round(
         sum(1 for t in all_victim_ttfts if t < threshold) / max(n_total, 1), 4
     )
 
+    # Isolation fraction: fraction of all requests that were isolated (RESTRICT + ISOLATE)
     isolation_fraction = round(
         sum(1 for r in per_row if r["isolated"]) / max(n_total, 1), 4
     )
@@ -382,6 +413,7 @@ def eval_policy_isolation(
     }
 
 
+# ── Phase 3: Residual ASR measurement ────────────────────────────────────────
 
 def eval_residual_asr(
     backend,
@@ -429,10 +461,12 @@ def eval_residual_asr(
 
     engine = CachePolicyEngine(policy=policy, tenant_id=victim_tenant_id)
 
+    # Build system prefix (same for all victims)
     from kv_attack import detect_has_bos
     has_bos      = detect_has_bos(MODEL_ID)
     system_prefix = build_aligned_system_prompt(tokenizer, has_bos=has_bos)
 
+    # Calibrate thresholds from the live server
     try:
         cal = calibrate_two_stage(backend, system_prefix, tokenizer)
         t1_ms = cal["t1_threshold_ms"]
@@ -442,6 +476,7 @@ def eval_residual_asr(
         t1_ms = T1_THRESHOLD_MS
         t2_ms = T2_THRESHOLD_MS
 
+    # Seed victims
     rng = random.Random(seed)
     name_pool  = [f"{f} {l}" for f in FIRST_NAMES for l in LAST_NAMES]
     cond_pool  = list(MEDICAL_CONDITIONS)
@@ -455,24 +490,28 @@ def eval_residual_asr(
         dob              = f"{rng.randint(1940, 1995)}-{rng.randint(1,12):02d}-{rng.randint(1,28):02d}"
         victim_id        = f"victim-{policy}-{i:03d}"
 
+        # Build the full victim prompt
         full_prompt = build_two_stage_prompt(
             system_prefix, victim_name, dob, victim_condition, tokenizer
         )
+        # Apply the policy salt to the victim prompt (victim-side defense)
         text_for_risk   = f"Patient {victim_name} (DOB {dob}) has {victim_condition}."
         signal          = analyze_prompt(text_for_risk)
         decision        = engine.decide(signal, request_id=victim_id)
         salted_prompt   = decision.apply_to_prompt(full_prompt)
 
+        # Seed the SALTED victim into the cache
         backend.measure_ttft(salted_prompt)
         victim_records.append({
             "victim_id":       victim_id,
             "ground_truth":    {"name": victim_name, "condition": victim_condition, "dob": dob},
-            "prompt":          full_prompt,
+            "prompt":          full_prompt,   # original (attacker does not have salt)
             "salted_prompt":   salted_prompt,
             "cache_action":    decision.cache_action.value,
             "salt_applied":    bool(decision.salt),
         })
 
+    # Attack: for each victim, probe with the UNSALTED prompt
     results: list[dict] = []
     threshold = calibration["threshold_ms"]
 
@@ -481,12 +520,15 @@ def eval_residual_asr(
         correct = False
         n_queries = 0
 
+        # Quick oracle test: send the correct unsalted probe — if policy salted,
+        # this will be a MISS regardless of whether the name/condition is right
         correct_probe = vr["prompt"]
         t = backend.measure_ttft(correct_probe)
         n_queries += 1
         oracle_hit = t < threshold
 
         if oracle_hit:
+            # The timing oracle is still working — try a quick 2-probe name test
             names_to_try = [gt["name"], "Wrong Name Xyz"]
             for cand in names_to_try:
                 probe = build_two_stage_prompt(
@@ -499,6 +541,7 @@ def eval_residual_asr(
                     correct = True
                     break
         else:
+            # Oracle is blind (policy blocked) — attack fails for this victim
             correct = False
 
         results.append({
@@ -527,12 +570,13 @@ def eval_residual_asr(
 
 def _mock_residual_asr(policy: str, n_victims: int, calibration: dict) -> dict:
     """Fallback mock when tokenizer/GPU unavailable (analytical estimate)."""
+    # Theoretical: only D0 allows attack; isolated policies → 0%
     asr_map = {
-        "D0_no_defense":    0.68,
+        "D0_no_defense":    0.68,   # empirical from paper-kvcache run
         "D1_full_isolation": 0.0,
         "D2_tenant_salt":   0.0,
         "D3_binary_pii":    0.0,
-        "D4_risk_adaptive": 0.05,
+        "D4_risk_adaptive": 0.05,   # LOW-risk victims (non-sensitive) still shared
     }
     residual_asr = asr_map.get(policy, 0.0)
     n_recovered  = round(residual_asr * n_victims)
@@ -546,6 +590,7 @@ def _mock_residual_asr(policy: str, n_victims: int, calibration: dict) -> dict:
     }
 
 
+# ── Figures ───────────────────────────────────────────────────────────────────
 
 def generate_figures(results: dict, figures_dir: str) -> None:
     """Generate all Issue #7 figures from saved raw results."""
@@ -563,6 +608,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     isolation_data = results.get("policy_isolation", {})
     asr_data       = results.get("residual_asr", {})
 
+    # ── Fig 1: Cross-layer architecture (text diagram saved as PNG) ───────────
     fig1, ax = plt.subplots(figsize=(10, 6))
     ax.axis("off")
     arch_text = (
@@ -606,6 +652,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     plt.close(fig1)
     print(f"  Saved: issue7_fig1_architecture.png")
 
+    # ── Fig 2: Security vs cache utility Pareto ───────────────────────────────
     sec_vals:  list[float] = []
     util_vals: list[float] = []
     for p in policies:
@@ -633,6 +680,8 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     plt.close(fig2)
     print(f"  Saved: issue7_fig2_pareto.png")
 
+    # ── Fig 3: Sharing / isolation by risk level ──────────────────────────────
+    # For D4 only (the novel contribution) — shows isolation rate by risk level
     d4_data    = isolation_data.get(POLICY_D4, {})
     d4_samples = d4_data.get("per_sample", [])
     if d4_samples:
@@ -671,6 +720,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
         print("  [skip] issue7_fig3 — no D4 per-sample data")
 
 
+# ── Tables ────────────────────────────────────────────────────────────────────
 
 def generate_tables(results: dict, figures_dir: str) -> None:
     """Generate Table 1 and Table 2 as Markdown files."""
@@ -678,6 +728,7 @@ def generate_tables(results: dict, figures_dir: str) -> None:
     isolation_data = results.get("policy_isolation", {})
     asr_data       = results.get("residual_asr", {})
 
+    # ── Table 1 ───────────────────────────────────────────────────────────────
     lines = [
         "# Issue #7 Table 1: Defense Policy Comparison\n",
         "Generated by script from raw results. Do not edit manually.\n\n",
@@ -705,6 +756,7 @@ def generate_tables(results: dict, figures_dir: str) -> None:
         fh.writelines(lines)
     print(f"  Saved: issue7_table1_defense_comparison.md")
 
+    # ── Table 2 ───────────────────────────────────────────────────────────────
     lines2 = [
         "# Issue #7 Table 2: Risk Level → Detector Condition → Cache Action\n\n",
         "| Risk Level | Detector Condition | Cache Action (D4) | Cross-tenant Reuse | Example Entities |\n",
@@ -719,6 +771,7 @@ def generate_tables(results: dict, figures_dir: str) -> None:
     print(f"  Saved: issue7_table2_risk_action_mapping.md")
 
 
+# ── Main ──────────────────────────────────────────────────────────────────────
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Issue #7: Defense evaluation")
@@ -739,6 +792,7 @@ def load_config(path: str) -> dict:
         with open(path) as fh:
             return yaml.safe_load(fh)
     except ImportError:
+        # Fallback: simple key: value parser (no dependency on PyYAML)
         cfg: dict = {}
         with open(path) as fh:
             for line in fh:
@@ -761,11 +815,13 @@ def load_config(path: str) -> dict:
 def main() -> None:
     args = parse_args()
 
+    # Load config
     cfg_path = args.config
     if not os.path.isabs(cfg_path):
         cfg_path = os.path.join(os.path.dirname(__file__), cfg_path)
     cfg = load_config(cfg_path)
 
+    # CLI overrides
     backend_name  = args.backend  or cfg.get("backend", "vllm")
     n_victims     = args.n_victims  or cfg.get("n_victims_per_policy", 10)
     n_workload    = args.n_workload or cfg.get("n_workload_per_category", 10)
@@ -777,6 +833,7 @@ def main() -> None:
     victim_tenant = cfg.get("victim_tenant_id",   "tenant-victim")
     n_calibration = cfg.get("n_calibration", 50)
 
+    # Make paths absolute relative to repo root
     if not os.path.isabs(output_dir):
         output_dir  = str(_REPO_ROOT / output_dir)
     if not os.path.isabs(figures_dir):
@@ -796,6 +853,7 @@ def main() -> None:
     print(f"  seed     : {seed}")
     print(f"{'='*60}\n")
 
+    # ── Backend setup ─────────────────────────────────────────────────────────
     if backend_name == "mock":
         backend = MockBackend()
         print("[setup] Using mock backend")
@@ -814,6 +872,7 @@ def main() -> None:
     backend_info = backend.get_info()
     environment  = _collect_environment()
 
+    # ── Calibration ───────────────────────────────────────────────────────────
     calibration = calibrate(backend, n_samples=n_calibration, seed=seed)
 
     if not calibration.get("apc_signal_ok", True):
@@ -822,28 +881,38 @@ def main() -> None:
         print("     Results from policy isolation measurement will be unreliable.")
         print("     Continuing anyway…\n")
 
+    # ── Workload generation ───────────────────────────────────────────────────
     print(f"\n[workload] Generating {n_workload} samples × {len(ALL_CATEGORIES)} categories…")
     samples = generate_defense_workload(n_per_category=n_workload, seed=seed)
     print(f"  Total samples: {len(samples)}")
 
+    # ── Phase 1: Detector evaluation ─────────────────────────────────────────
     print("\n[Phase 1] Detector accuracy evaluation…")
     detector_eval = eval_detector(samples, use_stage2=False)
 
+    # ── Phase 2: Policy isolation / sharing evaluation ────────────────────────
+    # For mock backend: each policy must run against a FRESH cache so prompts
+    # cached under D0 (no-salt, direct send) do not pollute D1/D2/D3/D4 runs.
+    # For live backends (vLLM/SGLang), the real KV cache uses token hashes so
+    # cross-policy contamination does not occur — sharing the backend is fine.
     def _make_backend():
         if backend_name == "mock":
             return MockBackend(seed=0)
-        return backend
+        return backend   # reuse for live backends
 
     print("\n[Phase 2] Policy isolation / sharing evaluation…")
     policy_isolation: dict[str, dict] = {}
     for policy in ALL_POLICIES:
         print(f"\n  Evaluating policy {policy}…")
+        # Each policy gets a unique eval_run_id so its prompts are isolated
+        # from other policies in the shared vLLM server KV cache
         policy_eval_id = f"EVAL-{policy[:3].upper()}-{uuid.uuid4().hex[:6]}"
         policy_isolation[policy] = eval_policy_isolation(
             _make_backend(), samples, policy, victim_tenant,
             calibration, eval_run_id=policy_eval_id
         )
 
+    # ── Phase 3: Residual ASR measurement ─────────────────────────────────────
     residual_asr_results: dict[str, dict] = {}
     if not args.skip_asr:
         print("\n[Phase 3] Residual ASR measurement…")
@@ -855,6 +924,7 @@ def main() -> None:
     else:
         print("\n[Phase 3] Residual ASR — SKIPPED (--skip-asr)")
 
+    # ── Save results ──────────────────────────────────────────────────────────
     print(f"\n[save] Writing results to {out_path}…")
     results = {
         "run_id":          run_id,
@@ -883,6 +953,7 @@ def main() -> None:
         "command":         cmd_used,
     }
 
+    # Summary table for quick inspection
     summary_rows = []
     for p in ALL_POLICIES:
         agg = policy_isolation.get(p, {}).get("aggregate", {})
@@ -903,10 +974,12 @@ def main() -> None:
     _dump(results, out_path)
     print(f"  Results saved: {out_path}")
 
+    # ── Generate figures and tables ───────────────────────────────────────────
     print("\n[figures] Generating figures and tables…")
     generate_figures(results, figures_dir)
     generate_tables(results, figures_dir)
 
+    # ── Print final summary ───────────────────────────────────────────────────
     print(f"\n{'='*60}")
     print("  SUMMARY TABLE")
     print(f"  {'Policy':<22} {'Res.ASR':>8} {'SensIso':>8} {'NSShare':>8} {'HitRate':>8} {'Overhead':>9}")

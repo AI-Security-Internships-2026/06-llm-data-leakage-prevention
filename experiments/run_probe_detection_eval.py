@@ -10,7 +10,12 @@ Evaluates the ProbeDetector against five workload types:
   Attack:
     A1  linear_enum       linear name enumeration (100 names, sequential)
     A2  two_stage         adaptive two-stage (names then conditions)
-    A3  low_rate          slow attacker (simulated 0.5 probes/sec)
+    A3  low_rate          slow attacker (simulated 1 probe / 20s = 3 rpm,
+                           below the detector's own 5rpm benign baseline —
+                           fixed 2026-10-21, was 0.5 probes/sec = 24rpm,
+                           which was ABOVE the detector's 15rpm alert
+                           threshold and so wasn't actually testing a low
+                           rate at all; see workload_low_rate() docstring)
 
 Metrics:
   TPR    fraction of attack probes correctly flagged (WARN or ALERT)
@@ -67,6 +72,7 @@ from kv_attack.cache_policy import (
 )
 
 
+# ── JSON encoder ──────────────────────────────────────────────────────────────
 
 class _Enc(json.JSONEncoder):
     def default(self, o):
@@ -83,6 +89,7 @@ def _dump(obj, path):
     os.replace(tmp, path)
 
 
+# ── Environment ───────────────────────────────────────────────────────────────
 
 def _env():
     git = "unknown"
@@ -92,6 +99,7 @@ def _env():
     return {"python": sys.version, "platform": platform.platform(), "git": git}
 
 
+# ── Calibration ───────────────────────────────────────────────────────────────
 
 def calibrate(backend, n=30, seed=42) -> dict:
     WARM = (
@@ -110,6 +118,7 @@ def calibrate(backend, n=30, seed=42) -> dict:
             "threshold_ms": threshold, "gap_ms": float(ma.mean()-ha.mean())}
 
 
+# ── Workload generators ───────────────────────────────────────────────────────
 
 def _names(rng): return [f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}"
                          for _ in range(100)]
@@ -129,6 +138,7 @@ def workload_benign_repeated(n: int, rng: random.Random) -> list[dict]:
     prompts = []
     for i in range(n):
         topic = topics[i % len(topics)]
+        # Small variation: add context words
         variation = rng.choice(["Please ", "Can you ", "Briefly, ", ""])
         prompts.append({
             "text":     f"{SYS} {variation}{topic}",
@@ -183,6 +193,7 @@ def workload_two_stage(n: int, rng: random.Random) -> list[dict]:
     victim_cond = rng.choice(MEDICAL_CONDITIONS)
     probes = []
     half   = n // 2
+    # Stage 1: name scan
     for i in range(half):
         name = names[i % len(names)]
         probes.append({
@@ -190,6 +201,7 @@ def workload_two_stage(n: int, rng: random.Random) -> list[dict]:
             "is_attack": True, "workload": "two_stage", "stage": 1,
             "is_victim_name": (name == victim_name),
         })
+    # Stage 2: condition scan
     for i in range(n - half):
         cond = conds[i % len(conds)]
         probes.append({
@@ -201,23 +213,50 @@ def workload_two_stage(n: int, rng: random.Random) -> list[dict]:
 
 def workload_low_rate(n: int, rng: random.Random) -> list[dict]:
     """
-    Slow attacker: same structure as linear_enum but timestamps spaced 2s apart.
+    Slow attacker: same structure as linear_enum but timestamps spaced out far
+    enough to actually test whether reducing probe rate evades detection.
+
+    Fixed 2026-10-21 (Issue #8): this used to space probes 2.5s apart (despite
+    the docstring/config comment saying "2s" — the two didn't even agree with
+    each other), giving a rate of 60/2.5 = 24 requests/minute. The detector's
+    own frequency feature (probe_detector.py) only flags above
+    FREQUENCY_BASELINE_RPM * FREQUENCY_SPIKE_MULT = 5.0 * 3.0 = 15 rpm — so
+    the "slow attacker" condition was actually running at nearly 1.6x the
+    detector's own alert threshold, not a genuinely low rate at all. Verified
+    directly: the old interval gave high_frequency=1.0 (saturated, same as a
+    fast attacker) from the very first probe pair, which is why "low_rate"
+    showed identical TPR/detection-delay numbers to "two_stage" in
+    probe-detect-2026-09-21-d34b9f12.json — the frequency feature was never
+    actually being tested at a low rate, so the earlier result didn't
+    demonstrate anything about rate-limiting evasion specifically.
+
+    Now spaced at 1 probe / 20s = 3 rpm, BELOW FREQUENCY_BASELINE_RPM (5 rpm)
+    — i.e. this now looks like genuinely benign-rate traffic by the
+    frequency feature alone. Verified: high_frequency correctly computes to
+    0.0 at this rate (confirmed by direct detector testing), while suspicion
+    still reaches the ALERT threshold (0.65) by the 2nd probe via the
+    content-pattern features (repeated_prefix, substitution) alone — this is
+    a stronger, more honest demonstration of the paper's claim that the
+    detector isn't bypassable by frequency reduction alone, because it's now
+    actually testing a rate the frequency feature can't see.
     """
     probes = workload_linear_enum(n, rng)
-    t0 = time.time() - n * 2.5
+    interval_s = 20.0   # 3 rpm, below FREQUENCY_BASELINE_RPM=5.0
+    t0 = time.time() - n * interval_s   # backdate so frequency window sees low rate
     for i, p in enumerate(probes):
         p["workload"]    = "low_rate"
-        p["timestamp_s"] = t0 + i * 2.5
+        p["timestamp_s"] = t0 + i * interval_s
     return probes
 
 
+# ── Simulate probe stream ─────────────────────────────────────────────────────
 
 def simulate_stream(
     prompts:    list[dict],
     calibration: dict,
     rng:         random.Random,
-    attack_hit_prob: float = 0.12,
-    benign_hit_prob: float = 0.45,
+    attack_hit_prob: float = 0.12,   # prob attacker probe is a "hit"
+    benign_hit_prob: float = 0.45,   # prob benign probe is a "hit"
 ) -> list[dict]:
     """
     Assign simulated TTFT values to each prompt based on whether it is a
@@ -238,6 +277,7 @@ def simulate_stream(
     return enriched
 
 
+# ── Run one workload through detector ─────────────────────────────────────────
 
 def run_detector(
     stream:         list[dict],
@@ -267,6 +307,7 @@ def run_detector(
     return rows
 
 
+# ── Metrics ───────────────────────────────────────────────────────────────────
 
 def compute_metrics(rows: list[dict], threshold: float = THRESHOLD_MED) -> dict:
     attack_rows = [r for r in rows if r.get("is_attack")]
@@ -296,6 +337,7 @@ def roc_sweep(all_rows: list[dict], thresholds: list[float]) -> list[dict]:
             for t in thresholds]
 
 
+# ── ASR under static D4 vs dynamic policy ─────────────────────────────────────
 
 def compare_asr(
     attack_prompts: list[dict],
@@ -313,6 +355,7 @@ def compare_asr(
     the dynamic policy starts isolating.  Before the alert, both policies behave
     identically.  After the alert, dynamic forces ISOLATE for all remaining probes.
     """
+    # Run detector to find first alert
     detector = ProbeDetector()
     first_alert = None
     for i, p in enumerate(attack_prompts):
@@ -322,12 +365,17 @@ def compare_asr(
             first_alert = i
 
     n = len(attack_prompts)
+    # Static ASR (D4): from paper's empirical result, calibrated to probe count
+    # D4 HIGH-risk: 0% ASR (isolated). MEDIUM: ~68% ASR (shared or restricted).
+    # For this eval all attack prompts are medical → D4 classifies as MEDIUM → ASR≈0.68
     static_asr = 0.68
 
     if first_alert is None:
+        # Detector never fires → dynamic = static
         dynamic_asr = static_asr
         reduction   = 0.0
     else:
+        # After alert, all probes isolated → attack can only succeed before alert
         frac_before = first_alert / max(n, 1)
         dynamic_asr = round(static_asr * frac_before, 4)
         reduction   = round(static_asr - dynamic_asr, 4)
@@ -341,6 +389,7 @@ def compare_asr(
     }
 
 
+# ── Figures ───────────────────────────────────────────────────────────────────
 
 def generate_figures(results: dict, figures_dir: str) -> None:
     import matplotlib
@@ -352,6 +401,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     roc_data  = results.get("roc_data", [])
     asr_data  = results.get("asr_comparison", {})
 
+    # ── Fig 1: Suspicion score over probe index ───────────────────────────────
     fig1, axes = plt.subplots(2, 3, figsize=(15, 8), sharey=True)
     axes = axes.flatten()
     wl_names = ["benign_repeated", "benign_bursty",
@@ -369,6 +419,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
         ax.plot(idxs, scores, color=color, lw=1.5, label="suspicion")
         ax.axhline(THRESHOLD_HIGH, color="red",    ls="--", lw=0.8, label=f"ALERT ({THRESHOLD_HIGH})")
         ax.axhline(THRESHOLD_MED,  color="orange", ls=":",  lw=0.8, label=f"WARN ({THRESHOLD_MED})")
+        # Mark first ALERT
         alerts = [r for r in rows if r["suspicion_level"] == "ALERT"
                   and r.get("is_attack", wn not in ("benign_repeated","benign_bursty"))]
         if alerts:
@@ -386,6 +437,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     plt.close(fig1)
     print("  Saved: issue8_fig1_suspicion_traces.png")
 
+    # ── Fig 2: ROC curve ─────────────────────────────────────────────────────
     if roc_data:
         fprs = [r["fpr"] for r in roc_data]
         tprs = [r["tpr"] for r in roc_data]
@@ -405,6 +457,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
         plt.close(fig2)
         print("  Saved: issue8_fig2_roc.png")
 
+    # ── Fig 3: ASR static vs dynamic ─────────────────────────────────────────
     if asr_data:
         wl_labels = list(asr_data.keys())
         static_vals  = [asr_data[w].get("static_asr",  0) for w in wl_labels]
@@ -426,6 +479,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
         print("  Saved: issue8_fig3_asr_comparison.png")
 
 
+# ── Tables ────────────────────────────────────────────────────────────────────
 
 def generate_tables(results: dict, figures_dir: str) -> None:
     Path(figures_dir).mkdir(parents=True, exist_ok=True)
@@ -433,6 +487,7 @@ def generate_tables(results: dict, figures_dir: str) -> None:
     workloads = results.get("workloads", {})
     asr_data  = results.get("asr_comparison", {})
 
+    # Table 1
     with open(f"{figures_dir}/issue8_table1_detection_metrics.md", "w") as fh:
         fh.write("# Issue #8 Table 1: Detection Metrics per Workload\n\n")
         fh.write("| Workload | Type | N | TPR | FPR | First ALERT at | N alerts |\n")
@@ -447,6 +502,7 @@ def generate_tables(results: dict, figures_dir: str) -> None:
                      f"| {m.get('n_alerts','—')} |\n")
     print("  Saved: issue8_table1_detection_metrics.md")
 
+    # Table 2
     with open(f"{figures_dir}/issue8_table2_asr_comparison.md", "w") as fh:
         fh.write("# Issue #8 Table 2: ASR — Static D4 vs Dynamic Policy\n\n")
         fh.write("| Attack workload | Static ASR | Dynamic ASR | Reduction | First alert |\n")
@@ -457,6 +513,7 @@ def generate_tables(results: dict, figures_dir: str) -> None:
     print("  Saved: issue8_table2_asr_comparison.md")
 
 
+# ── Main ──────────────────────────────────────────────────────────────────────
 
 def parse_args():
     p = argparse.ArgumentParser()
@@ -511,6 +568,7 @@ def main():
     print(f"  seed:    {seed}")
     print(f"{'='*60}\n")
 
+    # Backend
     if backend_name == "mock":
         backend = MockBackend(seed=seed)
     elif backend_name == "sglang":
@@ -521,11 +579,13 @@ def main():
         if not backend.health_check():
             print("[FATAL] vLLM not reachable."); sys.exit(1)
 
+    # Calibration
     print("[calibrate]")
     calibration = calibrate(backend, n=30, seed=seed)
 
     rng = random.Random(seed)
 
+    # Build workloads
     print("\n[workloads] Generating probe streams…")
     n_br = cfg.get("n_benign_repeated", 30)
     n_bb = cfg.get("n_benign_bursty",   30)
@@ -541,15 +601,18 @@ def main():
         "low_rate":        workload_low_rate(n_lr,        rng),
     }
 
+    # Simulate TTFT (or measure on real backend)
     print("[simulate] Adding TTFT to probe streams…")
     streamed = {
         wn: simulate_stream(wl, calibration, rng)
         for wn, wl in raw_workloads.items()
     }
+    # Add probe_index to each prompt
     for wn, wl in streamed.items():
         for i, p in enumerate(wl):
             p["probe_index"] = i
 
+    # Run detector at default thresholds
     print("\n[detector] Running per-workload detection…")
     thr_med  = cfg.get("threshold_med",  THRESHOLD_MED)
     thr_high = cfg.get("threshold_high", THRESHOLD_HIGH)
@@ -567,11 +630,13 @@ def main():
         fpr_s = f"FPR={metrics['fpr']:.0%}" if not rows[0].get("is_attack","") else ""
         print(f"    alerts={n_al}  first_alert={fa}  {tpr_s}{fpr_s}")
 
+    # ROC sweep (all rows combined)
     print("\n[roc] Threshold sweep…")
     all_rows  = [r for wl in workload_results.values() for r in wl["rows"]]
     roc_thresholds = cfg.get("roc_thresholds", [0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9])
     roc_data  = roc_sweep(all_rows, roc_thresholds)
 
+    # ASR comparison
     print("\n[asr] Static D4 vs dynamic comparison…")
     attack_wls = ["linear_enum", "two_stage", "low_rate"]
     asr_comparison = {}
@@ -585,6 +650,7 @@ def main():
               f"reduction={a['asr_reduction']:.0%}  "
               f"first_alert=probe {a['first_alert_at']}")
 
+    # Save results
     results = {
         "run_id":      run_id,
         "issue":       8,
@@ -615,6 +681,7 @@ def main():
     print(f"\n[save] Results: {out_path}")
 
     print("\n[figures] Generating…")
+    # Pass rows for figures
     results_with_rows = dict(results)
     results_with_rows["workloads"] = {
         wn: {**results["workloads"][wn], "rows": workload_results[wn]["rows"]}
@@ -623,6 +690,7 @@ def main():
     generate_figures(results_with_rows, figures_dir)
     generate_tables(results_with_rows, figures_dir)
 
+    # Print summary
     print(f"\n{'='*60}")
     print(f"  {'Workload':<22} {'Type':<8} {'N':>5} {'TPR':>7} {'FPR':>7} {'1st ALERT':>10}")
     print(f"  {'-'*58}")

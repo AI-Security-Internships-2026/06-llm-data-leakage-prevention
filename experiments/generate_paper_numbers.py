@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/generate_paper_numbers.py
 ======================================
@@ -58,10 +59,11 @@ def main() -> None:
                     help="Exit with error if any source file is missing")
     args = ap.parse_args()
 
-    w10_base = _load("kv_attack_results.json")
-    w10_50   = _load("kv_attack_results_50.json")
-    w13_5    = _load("kv_week13_final.json")
-    w13_mock = _load("kv_week13_mock_5vic.json")
+    # Load source artifacts
+    w10_base = _load("kv_attack_results.json")       # 10-victim baseline
+    w10_50   = _load("kv_attack_results_50.json")    # 50-victim baseline
+    w13_5    = _load("kv_week13_final.json")          # 50-victim paper run (two-stage adaptive, seed=42)
+    w13_mock = _load("kv_week13_mock_5vic.json")      # mock 5-victim
     pareto   = _load("kv_pareto_final.json")
     mit_res  = _load("kv_mitigation_results.json")
     stage_cmp= _load("stage_comparison.json")
@@ -82,6 +84,7 @@ def main() -> None:
 
     nums: dict = {}
 
+    # ── Section: Calibration / TTFT distributions ─────────────────────────────
     calib = _safe_get(w13_5, "calibration") or {}
     nums["ttft_hit_mean_ms"] = {
         "value": _safe_get(calib, "hit_mean_ms", default=87.6),
@@ -107,6 +110,14 @@ def main() -> None:
         "tag": "derived_from_empirical",
         "source": "miss_mean - hit_mean",
     }
+    # Fixed 2026-10-11: this was reading calib["t1_ms"]/calib["t2_ms"], but the
+    # actual field in kv_week13_final.json:calibration is named
+    # "t1_threshold_ms"/"t2_threshold_ms" — the key never matched, so this
+    # silently fell through to the stale analytical default (438.8/177.1) on
+    # every run, even though the attack that produced kv_week13_final.json
+    # actually used calibrated thresholds of 1011.86/314.37 ms (very
+    # different — nearly 2.3x higher). The analytical values are kept too,
+    # under their own clearly-labeled key, rather than deleted.
     nums["t1_threshold_ms"] = {
         "value": _safe_get(calib, "t1_threshold_ms", default=438.8),
         "tag": "empirical",
@@ -132,6 +143,7 @@ def main() -> None:
         "source": "kv_week13_final.json:calibration.t2_analytical_ms",
     }
 
+    # ── Section: Baseline linear attack (Week 10, N=50) ───────────────────────
     summ50 = _safe_get(w10_50, "summary") or _safe_get(w10_50, "aggregate") or {}
     nums["baseline_n_victims"] = {
         "value": _safe_get(summ50, "n_victims", default=50),
@@ -155,6 +167,7 @@ def main() -> None:
         "source": "kv_attack_results_50.json:summary.mean_timing_gap_ms",
     }
 
+    # ── Section: Two-stage paper run (Week 13, N=5) ───────────────────────────
     agg13 = _safe_get(w13_5, "aggregate") or {}
     nums["paper_n_victims"] = {
         "value": _safe_get(agg13, "n_victims", default=_safe_get(w13_5, "n_victims", default=5)),
@@ -202,6 +215,8 @@ def main() -> None:
         "source": "kv_week13_final.json:aggregate.blq_improvement_factor",
     }
 
+    # ── Section: Analytical / M3 Pareto values ────────────────────────────────
+    # These must never be presented as empirically measured.
     nums["e_q_theoretical_twostage"] = {
         "value": 79.2,
         "tag": "analytical_simulated",
@@ -222,6 +237,7 @@ def main() -> None:
         "source": "kv_attack/two_stage_reconstructor.py:BLQ_ADAPTIVE_EXPECTED",
     }
 
+    # M3 Pareto (Presidio-gated) — analytical estimate
     m3 = _safe_get(pareto, "m3") or {}
     nums["m3_presidio_latency_overhead_ms"] = {
         "value": _safe_get(m3, "latency_overhead_ms", default=3.5),
@@ -230,6 +246,8 @@ def main() -> None:
                 "NOT measured under paper attack conditions.",
         "source": "kv_attack/pareto_runner.py:M3_LATENCY_OVERHEAD_MS",
     }
+    # m3 is now a top-level key in kv_pareto_final.json (added 2026-09-22).
+    # Fallback: compute from pareto_points if top-level key absent.
     _m3_asr_reduction = _safe_get(m3, "asr_reduction")
     if _m3_asr_reduction is None:
         _pts = _safe_get(pareto, "pareto_points") or []
@@ -250,6 +268,7 @@ def main() -> None:
         ),
         "source": "kv_pareto_final.json:m3.asr_reduction (computed from pareto_points fallback)",
     }
+    # PIN attack contradiction — resolved by removal (2026-09-13)
     nums["pin_contradiction_resolution"] = {
         "value": "resolved_by_removal",
         "tag": "empirical",
@@ -263,6 +282,7 @@ def main() -> None:
         "source": "kv_pareto_final.json:m3.pin_contradiction_resolution",
     }
 
+    # ── Section: Vocabulary / search space ────────────────────────────────────
     vocab_size = _safe_get(agg13, "vocab_size", default=2000)
     nums["vocab_size"] = {
         "value": vocab_size,
@@ -277,25 +297,31 @@ def main() -> None:
         "source": "derived from vocab_size",
     }
 
+    # ── Section: Consistency assertions ───────────────────────────────────────
     assertion_failures: list[str] = []
 
+    # Assert n_victims >= 30 for main paper run  (Issue #2 requirement)
+    # Currently n=5; flag as pending
     pn = nums.get("paper_n_victims", {}).get("value", 0)
     if isinstance(pn, int) and pn < 30:
         assertion_failures.append(
             f"paper_n_victims={pn} < 30 (Issue #2 requires ≥30 for main experiment)"
         )
 
+    # Assert analytical values are not equal to each other falsely
     if nums["blq_theoretical_adaptive"]["value"] == nums["paper_blq_empirical"]["value"]:
         assertion_failures.append(
             "paper_blq_empirical == blq_theoretical_adaptive: suspicious — "
             "empirical and analytical values should differ"
         )
 
+    # Assert MISSING strings are flagged
     missing_keys = [k for k, v in nums.items()
                     if v.get("value") == MISSING]
     if missing_keys:
         assertion_failures.append(f"Values still MISSING: {missing_keys}")
 
+    # ── Write output ──────────────────────────────────────────────────────────
     output = {
         "_meta": {
             "description": "Paper numbers extracted from result artifacts. "

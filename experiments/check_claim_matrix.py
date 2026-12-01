@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/check_claim_matrix.py
 ==================================
@@ -35,7 +36,7 @@ from pathlib import Path
 _REPO    = Path(__file__).resolve().parent.parent
 _RESULTS = _REPO / "experiments" / "results"
 
-H0 = 10.9658
+H0 = 10.9658  # bits, log2(2000) — pinned constant, also checked below
 
 
 def _load(name: str) -> dict:
@@ -61,7 +62,7 @@ def main() -> int:
     pn   = _load("paper_numbers.json")
     w13  = _load("kv_week13_final.json")
     w50  = _load("kv_attack_results_50.json")
-    pareto_src = _RESULTS / "pareto_runner_src_check"
+    pareto_src = _RESULTS / "pareto_runner_src_check"  # placeholder, see entity check below
 
     def check(name: str, got, want, tol=1e-3, numeric=True):
         ok = close(got, want, tol) if numeric else (got == want)
@@ -105,6 +106,9 @@ def main() -> int:
     else:
         failures.append("cannot compute EERQ improvement — a source file is missing")
 
+    # Testbed mismatch the matrix now explicitly flags — assert it's still true
+    # (i.e. assert nothing was silently "fixed" by swapping one file's model
+    # without updating the other, which would make this check silently stale).
     if w13 and w50:
         m13 = w13.get("model", "")
         m50 = w50.get("model", "")
@@ -116,6 +120,7 @@ def main() -> int:
                   "update the 'NOT_SAME_TESTBED' caveat in the matrix's Results "
                   "section, it is now stale in the other direction.")
 
+    # PII_ENTITIES check — matrix says US_DRIVER_LICENSE IS included
     pareto_path = _REPO / "src" / "kv_attack" / "pareto_runner.py"
     if pareto_path.exists():
         src = pareto_path.read_text()
@@ -125,6 +130,7 @@ def main() -> int:
     else:
         failures.append("src/kv_attack/pareto_runner.py missing")
     
+        # Issue #2 — raw probe evidence + replication variance
     rerun_path = _RESULTS / "kv_week13_final_rerun.json"
     rerun_probes = _RESULTS / "kv_week13_final_rerun.json.raw_probes.jsonl"
     if rerun_path.exists() and rerun_probes.exists():
@@ -138,16 +144,62 @@ def main() -> int:
         failures.append("kv_week13_final_rerun.json or its raw_probes.jsonl missing — "
                          "Issue #2 raw-probe-evidence claim in the matrix is not backed by a committed file")
 
-    nat_err_candidates = sorted(_RESULTS.glob("natural-error-realistic-*.json"))
-    if nat_err_candidates:
-        nat = json.load(open(nat_err_candidates[-1]))
+    # Issue #9 — natural-error realistic-test numbers.
+    # Fixed 2026-10-15: this used to be `sorted(glob(...))[-1]` — picking
+    # whichever file happens to sort last alphabetically. That happened to
+    # be the right one today (680657e1 > 38680925), but it's luck, not
+    # design: a future bad run could easily sort after a good one and get
+    # silently treated as authoritative. Pin the exact file explicitly
+    # instead, matching what claim_evidence_matrix.md cites by name.
+    nat_err_path = _RESULTS / "natural-error-realistic-2026-10-14-680657e1.json"
+    if nat_err_path.exists():
+        nat = json.load(open(nat_err_path))
         check("MEDICAL no-name FNR (matrix: 0.50)",
               nat["MEDICAL"]["no_name_fnr"], 0.50, tol=0.01)
         check("ENTERPRISE no-name FNR (matrix: 0.25)",
               nat["ENTERPRISE_CONFIDENTIAL"]["no_name_fnr"], 0.25, tol=0.01)
     else:
-        failures.append("no natural-error-realistic-*.json found — Issue #9 "
-                         "finding in the matrix is not backed by a committed result file")
+        failures.append(f"{nat_err_path.name} not found — Issue #9 "
+                         "finding in the matrix is not backed by the specific "
+                         "committed result file it cites")
+
+    # Flag any OTHER natural-error-realistic-*.json as a likely orphaned/bad
+    # run rather than silently ignoring it — e.g. -38680925.json, produced
+    # before en_core_web_lg was correctly installed, is not referenced
+    # anywhere and should be deleted or explicitly annotated, not left
+    # ambiguous in experiments/results/.
+    orphans = [p for p in _RESULTS.glob("natural-error-realistic-*.json") if p != nat_err_path]
+    for o in orphans:
+        print(f"  WARN  unreferenced natural-error result file sitting in "
+              f"experiments/results/: {o.name} — delete it or add a note "
+              f"explaining what it is (this is not a failure, just a flag)")
+
+    # Issue #5 — verify the mislabeled-evidence finding is still accurately
+    # described (these two files should still be backend="mock", confirming
+    # they were never real L1/L4 evidence) and flag when real L0-L4 ROC-AUC
+    # evidence finally exists so this note can be updated/closed out.
+    l1_file = _RESULTS / "load-test-2026-09-15-963f972a.json"
+    l4_file = _RESULTS / "load-test-2026-09-14-8b003a55.json"
+    if l1_file.exists():
+        d = json.load(open(l1_file))
+        check("load-test-2026-09-15-963f972a.json is backend=mock (matrix: confirmed NOT real L1 evidence)",
+              d.get("backend"), "mock", numeric=False)
+    real_sweeps_with_roc = [
+        p for p in _RESULTS.glob("load-test-*.json")
+        if (lambda d: d.get("backend") == "vllm"
+            and len(d.get("levels", [])) >= 5
+            and all(l.get("oracle", {}).get("roc_auc") is not None for l in d["levels"]))
+        (json.load(open(p)))
+    ]
+    if real_sweeps_with_roc:
+        print(f"  INFO  found {len(real_sweeps_with_roc)} real full-sweep file(s) with "
+              f"ROC-AUC at every level: {[p.name for p in real_sweeps_with_roc]} — "
+              f"Issue #5 evidence may now be ready; update the matrix's Issue #5 "
+              f"section status from 'not yet run' if so.")
+    else:
+        print("  INFO  no real (backend=vllm), full 5-level sweep with ROC-AUC at "
+              "every level found yet — Issue #5 fix is code-only so far, matching "
+              "the matrix's current 'not met' status.")
 
     print()
     if failures:

@@ -71,6 +71,7 @@ class SimPrefixCacheBackend(BackendClient):
         self.last_hit_blocks = 0
         self.last_total_blocks = 0
 
+    # ── control knobs ────────────────────────────────────────────────────────
     def set_load(self, level: int) -> None:
         """Background-load proxy: adds queueing delay and jitter (level 0..n)."""
         self._load_level = max(0, int(level))
@@ -82,6 +83,7 @@ class SimPrefixCacheBackend(BackendClient):
         with self._lock:
             self._cache.clear()
 
+    # ── BackendClient interface ──────────────────────────────────────────────
     def health_check(self) -> bool:
         return True
 

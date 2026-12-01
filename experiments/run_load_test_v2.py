@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_load_test.py (v2 — fixed)
 ============================================
@@ -76,6 +77,24 @@ def _wilson_ci(k: int, n: int) -> tuple[float, float]:
     return max(0.0, c-m), min(1.0, c+m)
 
 
+# Fixed 2026-10-20: moved to module level so EVERY json.dump call in this
+# file can use it, not just _incremental_save(). _checkpoint_save() below
+# used to call plain json.dump() with no encoder at all, and crashed with
+# "Object of type bool is not JSON serializable" the moment a real run's
+# `oracle["intermediate_feasible"]` (a numpy boolean from a ks_2samp
+# p-value comparison) reached it — the root cause is now also fixed at the
+# source in two_stage_reconstructor.py (explicit bool() cast), but this
+# encoder stays as defense-in-depth for any other numpy value that ends up
+# in a saved payload (np.float64 percentiles, etc.).
+class _NumpySafeEncoder(json.JSONEncoder):
+    def default(self, o):
+        if isinstance(o, (np.integer,)): return int(o)
+        if isinstance(o, (np.floating,)): return float(o)
+        if isinstance(o, np.bool_): return bool(o)
+        if isinstance(o, np.ndarray): return o.tolist()
+        return super().default(o)
+
+
 def _incremental_save(args, run_id: str, all_levels: list[dict]) -> Path:
     out_path = Path(args.output_dir) / f"{run_id}.json"
     payload = {
@@ -83,27 +102,33 @@ def _incremental_save(args, run_id: str, all_levels: list[dict]) -> Path:
         "backend"       : args.backend,
         "model_id"      : args.model_id,
         "n_victims_per_level": args.n_victims,
+        # Added 2026-10-20: n_calib was used (line ~188/312) but never
+        # recorded in the saved output, so a reader couldn't tell what
+        # calibration sample size a given run used — material because
+        # fewer calibration samples give a noisier T1/T2 threshold, which
+        # plausibly explains why L0 ASR varies so much across different
+        # load-test files (0.2 here vs 0.9-1.0 in earlier runs) despite the
+        # oracle's ROC-AUC staying a rock-solid 1.0 in all of them — the
+        # oracle signal itself is robust, but threshold PLACEMENT (and
+        # hence end-to-end attack success) is more sensitive to n_calib.
+        "n_calib"       : args.n_calib,
         "seed"          : args.seed,
         "n_levels_done" : len(all_levels),
         "levels"        : all_levels,
         "timestamp"     : datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 
-    class _Enc(json.JSONEncoder):
-        def default(self, o):
-            if isinstance(o, (np.integer,)): return int(o)
-            if isinstance(o, (np.floating,)): return float(o)
-            if isinstance(o, np.bool_): return bool(o)
-            return super().default(o)
-
     tmp_path = out_path.with_suffix(".tmp.json")
     with open(tmp_path, "w") as fh:
-        json.dump(payload, fh, indent=2, cls=_Enc)
+        json.dump(payload, fh, indent=2, cls=_NumpySafeEncoder)
     tmp_path.replace(out_path)
     print(f"  [Incremental save: {len(all_levels)} load levels → {out_path}]")
     return out_path
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# REAL vLLM path — reuses week13_harness's actual working pipeline
+# ══════════════════════════════════════════════════════════════════════════
 
 def _checkpoint_save(args, run_id: str, level_name: str, oracle: dict,
                      partial_results: list, n_victims_total: int) -> None:
@@ -119,7 +144,7 @@ def _checkpoint_save(args, run_id: str, level_name: str, oracle: dict,
         "saved_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     with open(tmp_path, "w") as fh:
-        json.dump(payload, fh, indent=2)
+        json.dump(payload, fh, indent=2, cls=_NumpySafeEncoder)
     tmp_path.replace(ckpt_path)
 
 
@@ -158,12 +183,15 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
     )
 
     with loader:
+        # Seed victims for THIS load level (fresh seed offset per level so
+        # levels don't reuse identical cached prompts from a previous level)
         level_seed = args.seed + hash(level_name) % 10000
         victims = seed_victims_two_stage(
             client=client, tokenizer=tokenizer, system_prefix=system_prefix,
             n_victims=args.n_victims, seed=level_seed,
         )
 
+        # Calibrate real T1/T2 under THIS load level (oracle quality)
         print(f"[load_test] Calibrating thresholds under {level_name} load...")
         calib = calibrate_two_stage(
             backend=backend, tokenizer=tokenizer, system_prefix=system_prefix,
@@ -172,20 +200,59 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
         t1_ms = calib["t1_threshold_ms"]
         t2_ms = calib["t2_threshold_ms"]
 
+        # Fixed 2026-10-18 (Issue #5): this function never computed
+        # roc_auc/tpr_at_1pct_fpr/tpr_at_5pct_fpr/p95/p99 for the REAL
+        # backend at all — only the _run_mock_load_level() function (below,
+        # simulated data) had that computation. The files previously cited
+        # as real L1/L4 ROC-AUC evidence (load-test-2026-09-15-963f972a.json,
+        # load-test-2026-09-14-8b003a55.json) turned out to have
+        # backend="mock" — simulated, not measured. calibrate_two_stage()
+        # now returns the raw hit/miss TTFT arrays it already computes
+        # internally, so this uses the project's own stats.roc_auc()
+        # (experiments/analysis/stats.py, the same function the real Issue
+        # #10 benchmark pipeline uses) on real samples, same as everywhere
+        # else in the project that reports this metric honestly.
+        import sys as _sys
+        from pathlib import Path as _Path
+        _sys.path.insert(0, str(_Path(__file__).resolve().parent / "analysis"))
+        from stats import roc_auc as _roc_auc, tpr_at_fpr as _tpr_at_fpr
+
+        hit_ttfts  = calib.get("hit_ttfts_ms", [])
+        miss_ttfts = calib.get("miss_ttfts_ms", [])
+        if hit_ttfts and miss_ttfts:
+            # lower TTFT = more likely a hit, so higher_is_positive=False
+            auc_real = _roc_auc(hit_ttfts, miss_ttfts, higher_is_positive=False)
+            tpr1_real = _tpr_at_fpr(hit_ttfts, miss_ttfts, fpr=0.01, higher_is_positive=False)
+            tpr5_real = _tpr_at_fpr(hit_ttfts, miss_ttfts, fpr=0.05, higher_is_positive=False)
+        else:
+            auc_real = tpr1_real = tpr5_real = None
+
         oracle = {
             "hit_p50_ms"     : round(calib.get("hit_mean_ms", 0), 1),
+            "hit_p95_ms"     : round(float(np.percentile(hit_ttfts, 95)), 1) if hit_ttfts else None,
+            "hit_p99_ms"     : round(float(np.percentile(hit_ttfts, 99)), 1) if hit_ttfts else None,
             "s1_hit_p50_ms"  : round(calib.get("s1_hit_mean_ms", 0), 1),
             "miss_p50_ms"    : round(calib.get("miss_mean_ms", 0), 1),
+            "miss_p95_ms"    : round(float(np.percentile(miss_ttfts, 95)), 1) if miss_ttfts else None,
+            "miss_p99_ms"    : round(float(np.percentile(miss_ttfts, 99)), 1) if miss_ttfts else None,
             "t1_threshold_ms": round(t1_ms, 1),
             "t2_threshold_ms": round(t2_ms, 1),
             "ks_hit_vs_miss_p"   : calib.get("ks_hit_vs_miss", {}).get("p"),
             "ks_s1hit_vs_miss_p" : calib.get("ks_s1hit_vs_miss", {}).get("p"),
             "ks_hit_vs_s1hit_p"  : calib.get("ks_hit_vs_s1hit", {}).get("p"),
             "intermediate_feasible": calib.get("intermediate_feasible", False),
+            "roc_auc"            : round(auc_real, 4) if auc_real is not None else None,
+            "tpr_at_1pct_fpr"    : round(tpr1_real, 4) if tpr1_real is not None else None,
+            "tpr_at_5pct_fpr"    : round(tpr5_real, 4) if tpr5_real is not None else None,
+            "n_hit_samples"      : len(hit_ttfts),
+            "n_miss_samples"     : len(miss_ttfts),
         }
+        print(f"[load_test] {level_name}: ROC-AUC={oracle['roc_auc']}  "
+              f"TPR@1%FPR={oracle['tpr_at_1pct_fpr']}  TPR@5%FPR={oracle['tpr_at_5pct_fpr']}")
         print(f"[load_test] {level_name}: T1={t1_ms:.0f}ms T2={t2_ms:.0f}ms "
               f"feasible={oracle['intermediate_feasible']}")
 
+        # Attack each victim using the REAL reconstructor
         results = []
         for i, vr in enumerate(victims):
             print(f"[load_test] {level_name}: attacking victim {i+1}/{len(victims)}...")
@@ -202,9 +269,11 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
                 "stage1_api_calls" : r.stage1_api_calls,
                 "stage2_api_calls" : r.stage2_api_calls,
             })
+            # ── per-victim checkpoint ─────────────────────────────────────
             if run_id:
                 _checkpoint_save(args, run_id, level_name, oracle,
                                  results, len(victims))
+            # ─────────────────────────────────────────────────────────────
 
         n     = len(results)
         exact = sum(r["exact_match"] for r in results)
@@ -235,6 +304,9 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
     }
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# MOCK path — fast simulated pipeline validation (unchanged behaviour)
+# ══════════════════════════════════════════════════════════════════════════
 
 def _run_mock_load_level(level_name: str, n_tenants: int, args) -> dict:
     from kv_attack import FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS
@@ -348,6 +420,8 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
                               "asr": l["attack"]["asr"]} for l in levels],
     }, indent=2))
 
+    # ── Real PNG figures from THIS run's actual data (overwrites any stale
+    # figures left over from an earlier/different run) ─────────────────────
     try:
         import matplotlib; matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -355,6 +429,7 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
         xs = [l["n_tenants"] for l in levels]
         level_labels = [l["level"] for l in levels]
 
+        # Fig 1: ASR vs load
         fig, ax = plt.subplots(figsize=(6,4))
         ax.plot(xs, [l["attack"]["asr"] for l in levels], "o-", color="#3a3", linewidth=2)
         for x, lbl, y in zip(xs, level_labels, [l["attack"]["asr"] for l in levels]):
@@ -366,6 +441,7 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
         ax.legend(); fig.tight_layout()
         fig.savefig(fig_dir / "issue5_fig1_asr_vs_load.png", dpi=150); plt.close(fig)
 
+        # Fig 2: query cost vs load (median + p95)
         fig, ax = plt.subplots(figsize=(6,4))
         ax.plot(xs, [l["attack"]["median_api_calls"] for l in levels], "o-",
                 color="#e55", label="Median queries", linewidth=2)
@@ -376,6 +452,7 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
         ax.legend(); fig.tight_layout()
         fig.savefig(fig_dir / "issue5_fig2_queries_vs_load.png", dpi=150); plt.close(fig)
 
+        # Fig 3: calibration thresholds (T1/T2) vs load — shows oracle drift
         fig, ax = plt.subplots(figsize=(6,4))
         t1s = [l["oracle"].get("t1_threshold_ms", None) for l in levels]
         t2s = [l["oracle"].get("t2_threshold_ms", None) for l in levels]
@@ -388,6 +465,8 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
             fig.savefig(fig_dir / "issue5_fig3_thresholds_vs_load.png", dpi=150)
         plt.close(fig)
 
+        # Fig 4: total background requests sent per load level (sanity check
+        # that higher load levels actually generated more traffic)
         fig, ax = plt.subplots(figsize=(6,4))
         bg_reqs = [l["loader_stats"].get("total_requests", 0) for l in levels]
         ax.bar(level_labels, bg_reqs, color="#888", alpha=0.8)
@@ -396,6 +475,8 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
         fig.tight_layout()
         fig.savefig(fig_dir / "issue5_fig4_background_load.png", dpi=150); plt.close(fig)
 
+        # Remove stale old-named PNGs from the earlier buggy v1 run so they
+        # don't get mistaken for current results
         for stale in ["issue5_fig2_roc_vs_load.png", "issue5_fig3_queries_vs_load.png",
                      "issue5_fig4_ttft_vs_load.png"]:
             p = fig_dir / stale
@@ -421,6 +502,7 @@ def main():
     for level_name in levels_to_run:
         n_tenants = LOAD_LEVELS[level_name]
 
+        # ── checkpoint resume: skip fully-completed levels ────────────────
         ckpt_path = Path(args.output_dir) / f"{run_id}.ckpt_{level_name}.json"
         if ckpt_path.exists():
             with open(ckpt_path) as fh:
@@ -428,6 +510,7 @@ def main():
             if ckpt.get("n_victims_done", 0) >= ckpt.get("n_victims_total", 1):
                 print(f"[load_test] {level_name}: resuming from checkpoint "
                       f"({ckpt['n_victims_done']}/{ckpt['n_victims_total']} victims done)")
+                # rebuild the level result from checkpoint data
                 partial  = ckpt["partial_results"]
                 n        = len(partial)
                 exact    = sum(r["exact_match"] for r in partial)
@@ -447,6 +530,7 @@ def main():
                 })
                 _incremental_save(args, run_id, all_levels)
                 continue
+        # ─────────────────────────────────────────────────────────────────
 
         if args.backend == "vllm":
             result = _run_real_load_level(level_name, n_tenants, args,

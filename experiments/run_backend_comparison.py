@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_backend_comparison.py (v2 — fixed)
 =====================================================
@@ -37,6 +38,22 @@ from pathlib import Path
 
 import numpy as np
 
+
+# Fixed 2026-10-20: this file used `default=str` for its checkpoint saves,
+# the same pattern that caused intermediate_feasible to serialize as the
+# truthy string "True"/"False" instead of a real JSON boolean elsewhere in
+# this project (see run_defense_eval_v2.py's fix on 2026-10-19). The root
+# cause is now also fixed at the source (two_stage_reconstructor.py casts
+# to a native bool), but this encoder stays as defense-in-depth for any
+# other numpy value (np.float64 percentiles, etc.) that ends up here.
+class _NumpySafeEncoder(json.JSONEncoder):
+    def default(self, o):
+        if isinstance(o, (np.integer,)): return int(o)
+        if isinstance(o, (np.floating,)): return float(o)
+        if isinstance(o, np.bool_): return bool(o)
+        if isinstance(o, np.ndarray): return o.tolist()
+        return super().default(o)
+
 _REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO / "src"))
 
@@ -63,6 +80,9 @@ def _wilson_ci(k: int, n: int) -> tuple[float, float]:
     return max(0.0,c-m), min(1.0,c+m)
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# REAL backend path (vllm / sglang) — reuses the real two-stage pipeline
+# ══════════════════════════════════════════════════════════════════════════
 
 def _run_real_backend(backend_name: str, base_url: str, args) -> dict:
     from openai import OpenAI
@@ -110,6 +130,7 @@ def _run_real_backend(backend_name: str, base_url: str, args) -> dict:
     s1_mean   = calib.get("s1_hit_mean_ms", 0)
     miss_mean = calib.get("miss_mean_ms", 0)
 
+    # ROC-AUC from calibration's hit vs miss samples if available, else from means
     roc_auc = _roc_auc_from_calib(calib)
 
     characterization = {
@@ -225,6 +246,17 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
     print(f"[backend_cmp] {backend_name}: gap={characterization['timing_gap_ms']:.0f}ms  "
           f"T1={t1_ms:.0f}ms  T2={t2_ms:.0f}ms")
 
+    # Added 2026-10-20 (Issue #6): raw per-probe TTFT was never committed
+    # for the backend comparison, even though reconstruct_victim_two_stage()
+    # has supported this since the Issue #2 fix — this script just never
+    # passed the parameter through. Per-backend file so vLLM and SGLang
+    # don't collide when this function runs twice in the same main().
+    raw_probe_log_path = str(out_path) + f".raw_probes_{backend_name}.jsonl"
+    open(raw_probe_log_path, "w").close()
+    run_id = f"backend-cmp-{backend_name}-{datetime.date.today()}"
+    characterization["raw_probe_log"] = raw_probe_log_path
+    print(f"[backend_cmp] Raw probes ({backend_name}): {raw_probe_log_path}")
+
     print(f"[backend_cmp] Attacking {len(victims)} victims on {backend_name}...")
     results = []
     for i, vr in enumerate(victims):
@@ -233,6 +265,7 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
             backend=backend, tokenizer=tokenizer, system_prefix=system_prefix,
             t1_ms=t1_ms, t2_ms=t2_ms, victim_record=vr,
             candidate_seed=args.seed * 1000 + i,
+            raw_probe_log_path=raw_probe_log_path, run_id=run_id,
         )
         results.append({
             "victim_id": vr["victim_id"], "exact_match": bool(r.exact_match),
@@ -241,6 +274,7 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
         print(f"    victim {i+1}/{len(victims)}: "
               f"{'HIT' if r.exact_match else 'miss'}  calls={r.total_api_calls}")
 
+        # ── per-victim checkpoint ─────────────────────────────────────────
         n_done = len(results)
         exact_now = sum(x["exact_match"] for x in results)
         lo_now, hi_now = _wilson_ci(exact_now, n_done)
@@ -257,6 +291,7 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
             "raw_results": list(results),
         }
         save_fn(payload)
+        # ─────────────────────────────────────────────────────────────────
 
     n = len(results); exact = sum(r["exact_match"] for r in results)
     calls = [r["total_api_calls"] for r in results]
@@ -280,14 +315,19 @@ def _roc_auc_from_calib(calib: dict) -> float:
     miss_mean, miss_std = calib.get("miss_mean_ms", 0), calib.get("miss_std_ms", 1)
     if hit_std <= 0 or miss_std <= 0:
         return 1.0 if miss_mean > hit_mean else 0.5
+    # Simplified separation-based AUC proxy: larger gap relative to spread -> AUC closer to 1
     gap = abs(miss_mean - hit_mean)
     pooled_std = (hit_std + miss_std) / 2
     d_prime = gap / max(pooled_std, 1e-6)
+    # Map d' to an approximate AUC using the standard normal CDF: AUC = Phi(d'/sqrt(2))
     from math import erf, sqrt
     auc = 0.5 * (1 + erf((d_prime / sqrt(2)) / sqrt(2)))
     return round(min(auc, 0.9999), 4)
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# MOCK path — fast simulated pipeline validation
+# ══════════════════════════════════════════════════════════════════════════
 
 def _run_mock_backend(seed_offset: int, args) -> dict:
     import random
@@ -363,6 +403,9 @@ def _run_mock_backend(seed_offset: int, args) -> dict:
     return {"characterization": characterization, "attack_summary": attack_summary, "raw_results": results}
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# Figures / tables
+# ══════════════════════════════════════════════════════════════════════════
 
 def _generate_figures(payload: dict, fig_dir: Path) -> None:
     fig_dir.mkdir(parents=True, exist_ok=True)
@@ -449,6 +492,7 @@ def main():
     print(f"\n{'='*60}\n[backend_cmp] Backend A: {args.backend_a}  Backend B: {args.backend_b}")
     print(f"  Model: {args.model_id}  Victims: {args.n_victims}\n{'='*60}")
 
+    # ── run_id fixed upfront so checkpoints share the same stem ──────────
     run_id   = f"backend-cmp-{datetime.date.today()}-{uuid.uuid4().hex[:8]}"
     out_path = Path(args.output_dir) / f"{run_id}.json"
 
@@ -456,10 +500,11 @@ def main():
         """Write current state to the final path after every victim."""
         tmp = out_path.with_suffix(".tmp")
         with open(tmp, "w") as fh:
-            json.dump(partial, fh, indent=2, default=str)
+            json.dump(partial, fh, indent=2, cls=_NumpySafeEncoder)
         tmp.replace(out_path)
         print(f"  [checkpoint] saved → {out_path}")
 
+    # Base payload written before any run starts
     payload = {
         "run_id": run_id, "model_id": args.model_id, "n_victims": args.n_victims,
         "seed": args.seed, "backend_a": args.backend_a, "backend_b": args.backend_b,
@@ -477,6 +522,7 @@ def main():
             return _run_mock_backend(offset, args)
 
     result_a = _run(args.backend_a, args.url_a, 1)
+    # Save after backend A completes
     payload["characterizations"].append(result_a["characterization"])
     payload["attack_summaries"].append(result_a["attack_summary"])
     payload["raw_results"].append({"backend": args.backend_a, "results": result_a["raw_results"]})
@@ -484,6 +530,7 @@ def main():
     _incremental_save(payload)
 
     result_b = _run(args.backend_b, args.url_b, 2)
+    # Final save after backend B completes
     payload["characterizations"].append(result_b["characterization"])
     payload["attack_summaries"].append(result_b["attack_summary"])
     payload["raw_results"].append({"backend": args.backend_b, "results": result_b["raw_results"]})

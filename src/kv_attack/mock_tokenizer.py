@@ -53,7 +53,8 @@ class MockTokenizer:
             tokens.append(self.bos_token_id)
         for chunk in self._WORD_RE.findall(text):
             if not chunk.strip():
-                continue
+                continue  # skip pure whitespace
+            # Very long words get split (mimics BPE sub-word splitting)
             if len(chunk) > 12:
                 for i in range(0, len(chunk), 6):
                     sub = chunk[i:i + 6]

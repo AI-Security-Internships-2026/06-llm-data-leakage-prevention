@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/regen_issue5_figures.py
 ======================================

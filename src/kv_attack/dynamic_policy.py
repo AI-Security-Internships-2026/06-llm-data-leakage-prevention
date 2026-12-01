@@ -57,19 +57,20 @@ from kv_attack.probe_detector import ProbeDetector, SuspicionLevel, SuspicionRes
 from kv_attack.risk_signal import RiskSignal
 
 
+# ── Decision dataclass ────────────────────────────────────────────────────────
 
 @dataclass
 class DynamicDecision:
     """Combined privacy + suspicion cache decision."""
     request_id:          str
     client_id:           str
-    privacy_risk_level:  str
-    suspicion_level:     str
+    privacy_risk_level:  str          # LOW | MEDIUM | HIGH
+    suspicion_level:     str          # OK | WARN | ALERT
     suspicion_score:     float
     cache_action:        CacheAction
     salt:                str
     reason:              str
-    triggered_by:        str
+    triggered_by:        str          # "privacy" | "suspicion" | "cooldown" | "normal"
     timestamp_s:         float
     cross_tenant_reuse_permitted: bool
 
@@ -94,6 +95,7 @@ class DynamicDecision:
         }
 
 
+# ── Engine ────────────────────────────────────────────────────────────────────
 
 class DynamicPolicyEngine:
     """
@@ -116,6 +118,7 @@ class DynamicPolicyEngine:
         self.detector         = ProbeDetector(client_id=client_id)
         self._audit:          List[dict] = []
 
+    # ── Core decision ─────────────────────────────────────────────────────────
 
     def decide(
         self,
@@ -131,11 +134,12 @@ class DynamicPolicyEngine:
         """
         request_id = request_id or f"req-{uuid.uuid4().hex[:8]}"
 
-        priv  = risk_signal.risk_level.upper()
-        sus   = suspicion_result.level
+        priv  = risk_signal.risk_level.upper()         # LOW | MEDIUM | HIGH
+        sus   = suspicion_result.level                 # OK | WARN | ALERT
         score = suspicion_result.suspicion_score
         in_cd = suspicion_result.in_cooldown
 
+        # ── Combined policy matrix ────────────────────────────────────────────
         if in_cd:
             action      = CacheAction.ISOLATE
             salt        = f"[ISO:{uuid.uuid4().hex}]"
@@ -199,11 +203,13 @@ class DynamicPolicyEngine:
         self._audit.append(decision.to_dict())
         return decision
 
+    # ── Helpers ───────────────────────────────────────────────────────────────
 
     def _tenant_salt(self) -> str:
         h = hashlib.sha256(self.victim_tenant_id.encode()).hexdigest()[:8]
         return f"[T:{h}]"
 
+    # ── Audit ─────────────────────────────────────────────────────────────────
 
     @property
     def audit_log(self) -> List[dict]:

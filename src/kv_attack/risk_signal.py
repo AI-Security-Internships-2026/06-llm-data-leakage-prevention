@@ -32,6 +32,7 @@ import os
 from dataclasses import dataclass
 from typing import List
 
+# ── Semantic sensitivity domain tags ─────────────────────────────────────────
 
 SENSITIVITY_NONE       = "NONE"
 SENSITIVITY_CONTACT    = "CONTACT"
@@ -39,6 +40,8 @@ SENSITIVITY_MEDICAL    = "MEDICAL"
 SENSITIVITY_FINANCIAL  = "FINANCIAL"
 SENSITIVITY_ENTERPRISE = "ENTERPRISE"
 
+# Entity type → semantic domain mapping
+# Enterprise = LOCATION + PERSON together (handled in _infer_semantic_sensitivity)
 _ENTITY_DOMAIN: dict[str, str] = {
     "PERSON":          SENSITIVITY_CONTACT,
     "EMAIL_ADDRESS":   SENSITIVITY_CONTACT,
@@ -53,6 +56,7 @@ _ENTITY_DOMAIN: dict[str, str] = {
     "UK_NHS":          SENSITIVITY_MEDICAL,
 }
 
+# Domain priority (higher index = higher priority when multiple present)
 _DOMAIN_PRIORITY = [
     SENSITIVITY_NONE,
     SENSITIVITY_CONTACT,
@@ -61,9 +65,11 @@ _DOMAIN_PRIORITY = [
     SENSITIVITY_FINANCIAL,
 ]
 
+# Noise entity types that do not contribute to PII classification
 _NOISE_TYPES = {"DATE_TIME", "NRP"}
 
 
+# ── Dataclass ─────────────────────────────────────────────────────────────────
 
 @dataclass
 class RiskSignal:
@@ -72,13 +78,13 @@ class RiskSignal:
 
     All fields are read-only after construction. Serialise with to_dict().
     """
-    entity_types:          List[str]
-    pii_flag:              bool
-    detector_confidence:   float
-    semantic_sensitivity:  str
-    risk_score:            float
-    risk_level:            str
-    reason:                str
+    entity_types:          List[str]   # all detected entity type names (deduped)
+    pii_flag:              bool        # any non-noise PII detected?
+    detector_confidence:   float       # max Presidio score across entities (0–1)
+    semantic_sensitivity:  str         # NONE | CONTACT | MEDICAL | FINANCIAL | ENTERPRISE
+    risk_score:            float       # continuous [0.0, 1.0]
+    risk_level:            str         # LOW | MEDIUM | HIGH
+    reason:                str         # human-readable explanation
 
     def to_dict(self) -> dict:
         return {
@@ -92,6 +98,7 @@ class RiskSignal:
         }
 
 
+# ── Internal helpers ──────────────────────────────────────────────────────────
 
 def _infer_semantic_sensitivity(entity_types: list[str]) -> str:
     """Return the highest-priority semantic domain for the detected entity types."""
@@ -104,10 +111,12 @@ def _infer_semantic_sensitivity(entity_types: list[str]) -> str:
         if domain:
             domains_found.add(domain)
 
+    # Enterprise heuristic: PERSON + LOCATION together in business context
     if "PERSON" in entity_types and "LOCATION" in entity_types:
         domains_found.add(SENSITIVITY_ENTERPRISE)
 
     if not domains_found:
+        # Unrecognised entity type — treat as contact-level by default
         return SENSITIVITY_CONTACT
 
     best = SENSITIVITY_NONE
@@ -140,7 +149,7 @@ def _compute_risk_score(
         base, width = 0.10, 0.15
     elif level == "MEDIUM":
         base, width = 0.35, 0.20
-    else:
+    else:  # HIGH
         base, width = 0.65, 0.35
 
     return round(min(base + width * detector_confidence, 1.0), 4)
@@ -174,6 +183,7 @@ def _build_reason(
     )
 
 
+# ── Public API ────────────────────────────────────────────────────────────────
 
 def build_risk_signal(detect_output: dict) -> RiskSignal:
     """
@@ -192,16 +202,19 @@ def build_risk_signal(detect_output: dict) -> RiskSignal:
     entities   = detect_output.get("entities", [])
     risk_level = detect_output.get("risk_level", "CLEAN")
 
+    # Exclude noise types from semantic classification
     signal_entities = [e for e in entities if e.get("type") not in _NOISE_TYPES]
 
     raw_types           = [e["type"] for e in signal_entities]
+    # Deduplicate while preserving order
     seen: set[str]      = set()
-    entity_types        = [t for t in raw_types if not (t in seen or seen.add(t))]
+    entity_types        = [t for t in raw_types if not (t in seen or seen.add(t))]  # type: ignore[func-returns-value]
 
     pii_flag             = len(entity_types) > 0
     detector_confidence  = max((e["score"] for e in signal_entities), default=0.0)
     semantic_sensitivity = _infer_semantic_sensitivity(entity_types)
 
+    # Normalise CLEAN → treat as LOW for downstream policy logic
     normalised_level = risk_level if risk_level.upper() != "CLEAN" else "LOW"
     risk_score       = _compute_risk_score(entity_types, detector_confidence, risk_level)
 
@@ -235,10 +248,11 @@ def analyze_prompt(text: str, use_stage2: bool = False) -> RiskSignal:
     -------
     RiskSignal
     """
+    # Add src/ to path so we can import detector from anywhere
     _src = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
     if _src not in sys.path:
         sys.path.insert(0, _src)
 
-    from detector import detect_pii
+    from detector import detect_pii          # noqa: PLC0415
     raw = detect_pii(text, use_stage2=use_stage2)
     return build_risk_signal(raw)

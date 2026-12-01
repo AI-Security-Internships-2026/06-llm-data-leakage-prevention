@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/live_demo.py   (v2: adds --fnr and prints detector alerts)
 Small LIVE demo: run the same KV-cache timing attack against every defense (D0 to D5)
@@ -79,7 +80,7 @@ def main():
             ctx.reset_mode = "epoch"
     print(f"  trial isolation: {ctx.reset_mode}\n")
 
-    totals = {d: [0, 0] for d in defenses}
+    totals = {d: [0, 0] for d in defenses}        # leaked, tried
     for v in victims:
         g = v["ground_truth"]
         print("#" * 72)

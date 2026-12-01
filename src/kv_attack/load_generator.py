@@ -34,6 +34,7 @@ import time
 from dataclasses import dataclass, field
 
 
+# Background prompts — generic, unrelated to victim records
 _BG_PROMPTS = [
     "What is the capital of France?",
     "Explain the water cycle in two sentences.",
@@ -109,11 +110,12 @@ class LoadGenerator:
         self._stats     : list[TenantStats]      = []
         self._lock       = threading.Lock()
 
+    # ── Public API ────────────────────────────────────────────────────────────
 
     def start(self) -> None:
         """Start all background tenant threads."""
         if self.n_tenants == 0:
-            return
+            return   # L0 — no background load
         self._stop_event.clear()
         for i in range(self.n_tenants):
             stats = TenantStats(tenant_id=i)
@@ -142,6 +144,7 @@ class LoadGenerator:
     def __exit__(self, *_):
         self.stop()
 
+    # ── Internal ──────────────────────────────────────────────────────────────
 
     def _tenant_loop(self, tenant_id: int, stats: TenantStats) -> None:
         """Continuously send background inference requests until stopped."""
@@ -149,7 +152,7 @@ class LoadGenerator:
             from openai import OpenAI
             client = OpenAI(base_url=self.base_url, api_key="EMPTY")
         except ImportError:
-            return
+            return   # openai not installed — silently exit
 
         rng = random.Random(self.seed + tenant_id * 1000)
         min_interval = 1.0 / self.rps_cap if self.rps_cap else 0.0
@@ -172,6 +175,7 @@ class LoadGenerator:
                 with self._lock:
                     stats.n_errors += 1
 
+            # Rate cap
             elapsed = time.perf_counter() - t0
             if min_interval > elapsed:
                 time.sleep(min_interval - elapsed)
@@ -198,11 +202,12 @@ class LoadGenerator:
         }
 
 
+# ── Load level presets ────────────────────────────────────────────────────────
 
 LOAD_LEVELS = {
-    "L0": 0,
-    "L1": 2,
-    "L2": 5,
-    "L3": 10,
-    "L4": 20,
+    "L0": 0,   # zero-load baseline
+    "L1": 2,   # light load
+    "L2": 5,   # moderate load
+    "L3": 10,  # heavy load
+    "L4": 20,  # highest stable (adapt to hardware; may need to lower)
 }

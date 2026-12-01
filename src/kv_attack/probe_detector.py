@@ -68,26 +68,81 @@ from pathlib import Path
 from typing import List, Optional
 
 
+# ── Tunable constants ─────────────────────────────────────────────────────────
 
-PREFIX_OVERLAP_THRESH  = 0.70
-SUBSTITUTION_MAX_WORDS = 4
-FREQUENCY_WINDOW_S     = 60.0
-FREQUENCY_BASELINE_RPM = 5.0
-FREQUENCY_SPIKE_MULT   = 3.0
-MISS_STREAK_ALERT      = 5
+PREFIX_OVERLAP_THRESH  = 0.70   # ≥70% word overlap → "near-identical prefix"
+SUBSTITUTION_MAX_WORDS = 4      # ≤4 words changed  → "systematic substitution"
+                                 # (kept for backward-compat / other callers;
+                                 # no longer used by _feature_substitution, see
+                                 # SUBSTITUTION_MAX_DISTINCT below)
+SUBSTITUTION_MAX_DISTINCT = 6   # ≤6 *distinct* words involved across all
+                                 # differing regions (set union of both sides,
+                                 # not raw word count) → "systematic single-
+                                 # slot substitution", however many times each
+                                 # distinct word is repeated. See
+                                 # _distinct_words_changed.
+                                 #
+                                 # History (2026-11-10/11, Issue #10 / AB3
+                                 # ablation anomaly — see debug_ab3_detector.py
+                                 # for the measurements below):
+                                 # 1) Original feature used raw _words_changed
+                                 #    (≤4 words). The two-stage attack pads a
+                                 #    candidate value out to a full KV-cache
+                                 #    block by repeating it (~150-200 words),
+                                 #    so swapping candidates always measured
+                                 #    >4 words changed and never flagged —
+                                 #    `substitution` was 0.0 on every probe of
+                                 #    the real attack, regardless of victim or
+                                 #    probe count.
+                                 # 2) First fix attempt: count contiguous diff
+                                 #    *groups* instead of word count (any
+                                 #    SUBSTITUTION_MAX_GROUPS, tried 2 then 3
+                                 #    to match a measured real Stage-1 pair =
+                                 #    3 groups, Stage-2 pair = 2 groups). This
+                                 #    fixed the real attack but broke benign
+                                 #    traffic: FPR on benign_repeated/
+                                 #    benign_bursty jumped from 0% to 96.7%,
+                                 #    because group *count* alone can't tell
+                                 #    "one padded value repeated 150 times"
+                                 #    (should flag) from "one short but
+                                 #    completely different sentence" (should
+                                 #    not flag) — both are just "1 group".
+                                 # 3) Current fix: count *distinct* words
+                                 #    across all differing regions (set union,
+                                 #    so "mary smith mary smith..." correctly
+                                 #    collapses to 2 regardless of repeat
+                                 #    count, without relying on consecutive-
+                                 #    run collapsing, which fails on
+                                 #    alternating multi-word values). Measured
+                                 #    separation: real two-stage attack pairs
+                                 #    (live vLLM server) and the short
+                                 #    synthetic attack prompts in
+                                 #    run_probe_detection_eval.py both measure
+                                 #    2-4 distinct words changed; benign_
+                                 #    repeated/benign_bursty pairs measure
+                                 #    9-16 (offline reproduction, see commit
+                                 #    history). Threshold of 6 sits in the gap
+                                 #    with margin on both sides. Re-verify
+                                 #    (debug_ab3_detector.py) if the two-stage
+                                 #    prompt template changes.
+FREQUENCY_WINDOW_S     = 60.0   # rolling window for rate estimation (seconds)
+FREQUENCY_BASELINE_RPM = 5.0    # expected benign requests per minute
+FREQUENCY_SPIKE_MULT   = 3.0    # rate > baseline × spike_mult → frequency flag
+MISS_STREAK_ALERT      = 5      # consecutive misses before flagging
 
 WEIGHT_PREFIX       = 0.35
 WEIGHT_FREQUENCY    = 0.20
 WEIGHT_SUBSTITUTION = 0.30
 WEIGHT_MISS_STREAK  = 0.15
 
-THRESHOLD_MED  = 0.40
-THRESHOLD_HIGH = 0.65
+THRESHOLD_MED  = 0.40   # WARN
+THRESHOLD_HIGH = 0.65   # ALERT
 
-COOLDOWN_PROBES = 10
-HISTORY_WINDOW  = 20
+COOLDOWN_PROBES = 10    # probes before suspicion resets after an alert
+HISTORY_WINDOW  = 20    # how many recent probes to keep for feature computation
 
 
+# ── Enums and dataclasses ─────────────────────────────────────────────────────
 
 class SuspicionLevel(str, Enum):
     OK    = "OK"
@@ -102,17 +157,17 @@ class ProbeRecord:
     prompt:       str
     ttft_ms:      float
     cache_hit:    bool
-    probe_index:  int
+    probe_index:  int       # global index within this client's session
 
 
 @dataclass
 class SuspicionResult:
     """Output of ProbeDetector.observe()."""
     probe_index:         int
-    suspicion_score:     float
+    suspicion_score:     float          # [0, 1]
     level:               SuspicionLevel
-    features: dict = field(default_factory=dict)
-    reasons:  List[str] = field(default_factory=list)
+    features: dict = field(default_factory=dict)   # per-feature scores
+    reasons:  List[str] = field(default_factory=list)  # human-readable
     in_cooldown:         bool = False
     cooldown_remaining:  int  = 0
 
@@ -128,6 +183,7 @@ class SuspicionResult:
         }
 
 
+# ── Feature helpers ───────────────────────────────────────────────────────────
 
 def _word_overlap(a: str, b: str) -> float:
     """Jaccard overlap of word sets between two prompts."""
@@ -151,6 +207,49 @@ def _words_changed(a: str, b: str) -> int:
     return changed
 
 
+def _distinct_words_changed(a: str, b: str) -> int:
+    """Count of *distinct* words involved across all differing regions
+    between two prompts — see SUBSTITUTION_MAX_DISTINCT for why this is
+    measured in distinct words rather than raw word count or diff-group
+    count, and the history of attempts that didn't work before this one.
+
+    Two things matter here, both found by inspecting real diffs
+    (experiments/debug_ab3_detector.py) rather than assumed:
+    1. GLOBAL de-duplication, not per-region: the two-stage attack's
+       padded blocks can split the same underlying candidate value across
+       more than one diff region (e.g. one copy right before a sentence
+       boundary, one copy after), so summing each region's distinct-word
+       count independently double-counts it. Taking one set union across
+       every differing region (both prompts combined) counts each
+       underlying value once no matter how many regions or how many times
+       it repeats within them.
+    2. Trailing punctuation is stripped before comparing: the same value
+       can appear both as "value" and "value." depending on where it
+       lands relative to a sentence boundary in the padding; without
+       stripping, those count as two different "distinct" words for no
+       real reason.
+    A region that is the same value repeated many times (e.g. a candidate
+    name or condition padded out to fill a KV-cache block) therefore
+    contributes only its few real distinct words regardless of how many
+    times or where it repeats; a region that is genuinely different
+    natural-language content still contributes every distinct word it
+    contains.
+    """
+    wa = a.lower().split()
+    wb = b.lower().split()
+    matcher = difflib.SequenceMatcher(None, wa, wb)
+    strip = lambda w: w.rstrip(".,;:!?")
+    a_words: set = set()
+    b_words: set = set()
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            continue
+        a_words.update(strip(w) for w in wa[i1:i2])
+        b_words.update(strip(w) for w in wb[j1:j2])
+    return len(a_words | b_words)
+
+
+# ── Main detector ─────────────────────────────────────────────────────────────
 
 class ProbeDetector:
     """
@@ -186,6 +285,7 @@ class ProbeDetector:
         self._cooldown_left: int                   = 0
         self._alert_count:  int                    = 0
 
+    # ── Public API ────────────────────────────────────────────────────────────
 
     def observe(
         self,
@@ -215,12 +315,15 @@ class ProbeDetector:
             probe_index  = self._probe_index,
         )
         self._history.append(record)
+        # Keep only the recent window to bound memory
         if len(self._history) > HISTORY_WINDOW * 2:
             self._history = self._history[-HISTORY_WINDOW:]
 
+        # Compute features
         features = self._compute_features()
         score    = self._combine(features)
 
+        # Cooldown logic
         if self._cooldown_left > 0:
             self._cooldown_left -= 1
             in_cooldown = True
@@ -271,6 +374,7 @@ class ProbeDetector:
         self._cooldown_left = 0
         self._alert_count  = 0
 
+    # ── Feature computation ───────────────────────────────────────────────────
 
     def _compute_features(self) -> dict:
         recent = self._history[-HISTORY_WINDOW:]
@@ -307,19 +411,25 @@ class ProbeDetector:
         if window_s <= 0:
             window_s = 1.0
         rate_rpm = (len(recent) - 1) / window_s * 60.0
+        # Normalise: 0.0 at baseline, 1.0 at spike_mult × baseline
         normalised = (rate_rpm - FREQUENCY_BASELINE_RPM) / (
             FREQUENCY_BASELINE_RPM * (FREQUENCY_SPIKE_MULT - 1)
         )
         return max(0.0, min(1.0, normalised))
 
     def _feature_substitution(self, recent: List[ProbeRecord]) -> float:
-        """F3: fraction of pairs where only a small slot changed."""
+        """F3: fraction of pairs where only a small number of *distinct*
+        words changed (see _distinct_words_changed docstring — this is
+        measured in distinct words via set union, not raw word count or
+        diff-group count, so it still fires when a single candidate occupies
+        a large padded KV-cache block, while correctly NOT firing on two
+        genuinely different short sentences of similar length)."""
         if len(recent) < 2:
             return 0.0
         pairs   = list(zip(recent, recent[1:]))
         flagged = sum(
             1 for a, b in pairs
-            if 1 <= _words_changed(a.prompt, b.prompt) <= SUBSTITUTION_MAX_WORDS
+            if 1 <= _distinct_words_changed(a.prompt, b.prompt) <= SUBSTITUTION_MAX_DISTINCT
         )
         return flagged / len(pairs)
 
@@ -375,6 +485,7 @@ class ProbeDetector:
             )
         return reasons
 
+    # ── Audit log ─────────────────────────────────────────────────────────────
 
     def dump_log(self, path: str) -> None:
         """Write per-probe results as newline-delimited JSON."""

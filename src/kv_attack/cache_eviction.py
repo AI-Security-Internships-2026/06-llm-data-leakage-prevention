@@ -8,6 +8,9 @@ from openai import OpenAI
 
 from kv_attack import VLLM_BASE_URL, MODEL_ID, EVICT_REQUESTS, EVICT_TOKENS
 
+# Filler vocabulary: common English words with NO medical/legal/financial terms.
+# Using neutral words guarantees eviction prompts never accidentally collide
+# with any victim or attacker prefix in the cache.
 _FILLER_WORDS = [
     "the", "of", "and", "in", "to", "a", "is", "that", "for", "on",
     "are", "with", "as", "at", "be", "this", "from", "or", "by", "an",
@@ -34,7 +37,8 @@ def _fmt_pct(v: "float | None") -> str:
     return f"{v:.1f}%" if v is not None else "n/a"
 
 
-_last_snapshot: "tuple[float, float] | None" = None
+# Module-level snapshot for delta-based hit-rate computation (new vLLM counters).
+_last_snapshot: "tuple[float, float] | None" = None  # (queries_total, hits_total)
 
 
 def _get_cache_hit_rate(base_url: str = VLLM_BASE_URL) -> "float | None":
@@ -58,6 +62,7 @@ def _get_cache_hit_rate(base_url: str = VLLM_BASE_URL) -> "float | None":
         with urllib.request.urlopen(metrics_url, timeout=3) as resp:
             text = resp.read().decode()
 
+        # ── new-style cumulative counters (vLLM >= 0.6) ──────────────────
         queries = hits = None
         for line in text.splitlines():
             if line.startswith("vllm:prefix_cache_queries_total") and not line.startswith("#"):
@@ -69,11 +74,13 @@ def _get_cache_hit_rate(base_url: str = VLLM_BASE_URL) -> "float | None":
             prev = _last_snapshot
             _last_snapshot = (queries, hits)
             if prev is None or queries == prev[0]:
+                # first call or no new traffic — return lifetime average
                 return (hits / queries * 100.0) if queries > 0 else 0.0
             dq = queries - prev[0]
             dh = hits    - prev[1]
             return (dh / dq * 100.0) if dq > 0 else 0.0
 
+        # ── legacy gauge (vLLM < 0.6) ────────────────────────────────────
         for line in text.splitlines():
             if line.startswith("vllm:gpu_prefix_cache_hit_rate_perc") and not line.startswith("#"):
                 return float(line.split()[-1])

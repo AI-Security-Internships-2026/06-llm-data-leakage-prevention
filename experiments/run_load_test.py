@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_load_test.py (v2 — fixed)
 ============================================
@@ -104,6 +105,9 @@ def _incremental_save(args, run_id: str, all_levels: list[dict]) -> Path:
     return out_path
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# REAL vLLM path — reuses week13_harness's actual working pipeline
+# ══════════════════════════════════════════════════════════════════════════
 
 def _run_real_load_level(level_name: str, n_tenants: int, args) -> dict:
     """
@@ -139,12 +143,15 @@ def _run_real_load_level(level_name: str, n_tenants: int, args) -> dict:
     )
 
     with loader:
+        # Seed victims for THIS load level (fresh seed offset per level so
+        # levels don't reuse identical cached prompts from a previous level)
         level_seed = args.seed + hash(level_name) % 10000
         victims = seed_victims_two_stage(
             client=client, tokenizer=tokenizer, system_prefix=system_prefix,
             n_victims=args.n_victims, seed=level_seed,
         )
 
+        # Calibrate real T1/T2 under THIS load level (oracle quality)
         print(f"[load_test] Calibrating thresholds under {level_name} load...")
         calib = calibrate_two_stage(
             backend=backend, tokenizer=tokenizer, system_prefix=system_prefix,
@@ -167,6 +174,7 @@ def _run_real_load_level(level_name: str, n_tenants: int, args) -> dict:
         print(f"[load_test] {level_name}: T1={t1_ms:.0f}ms T2={t2_ms:.0f}ms "
               f"feasible={oracle['intermediate_feasible']}")
 
+        # Attack each victim using the REAL reconstructor
         results = []
         for i, vr in enumerate(victims):
             print(f"[load_test] {level_name}: attacking victim {i+1}/{len(victims)}...")
@@ -213,6 +221,9 @@ def _run_real_load_level(level_name: str, n_tenants: int, args) -> dict:
     }
 
 
+# ══════════════════════════════════════════════════════════════════════════
+# MOCK path — fast simulated pipeline validation (unchanged behaviour)
+# ══════════════════════════════════════════════════════════════════════════
 
 def _run_mock_load_level(level_name: str, n_tenants: int, args) -> dict:
     from kv_attack import FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS

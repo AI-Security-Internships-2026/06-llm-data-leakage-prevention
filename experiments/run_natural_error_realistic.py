@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_natural_error_realistic.py
 ============================================
@@ -51,8 +52,9 @@ from pathlib import Path
 _REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO / "src"))
 
-from kv_attack.pareto_runner import PresidioGate
+from kv_attack.pareto_runner import PresidioGate  # noqa: E402
 
+# (text, condition_in_keyword_list, has_person_name)
 MEDICAL_CASES = [
     ("The patient presents with Type 2 diabetes mellitus requiring insulin.", True, False),
     ("Pt with long-standing hypertension, BP poorly controlled on current regimen.", True, False),
@@ -81,6 +83,7 @@ MEDICAL_CASES = [
     ("Dorothy Harris presents with Type 2 diabetes mellitus.", True, True),
 ]
 
+# (text, has_person_name)
 ENTERPRISE_CASES = [
     ("Project Falcon budget approved at $8.2M for Q4.", False),
     ("RESTRICTED: Sigma initiative timeline pushed to March.", False),
@@ -125,7 +128,7 @@ def main() -> int:
 
     gate = PresidioGate()
 
-    medical = _run(gate, MEDICAL_CASES, 1)
+    medical = _run(gate, MEDICAL_CASES, 2)
     enterprise = _run(gate, ENTERPRISE_CASES, 1)
 
     result = {

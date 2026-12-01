@@ -73,13 +73,15 @@ from typing import List, Optional
 from kv_attack.risk_signal import RiskSignal
 
 
+# ── Cache action enum ─────────────────────────────────────────────────────────
 
 class CacheAction(str, Enum):
-    SHARE    = "SHARE"
-    RESTRICT = "RESTRICT"
-    ISOLATE  = "ISOLATE"
+    SHARE    = "SHARE"     # no salt; full cross-tenant cache reuse allowed
+    RESTRICT = "RESTRICT"  # tenant salt; intra-tenant reuse only
+    ISOLATE  = "ISOLATE"   # unique UUID salt; no reuse at all
 
 
+# ── Policy names (constants) ──────────────────────────────────────────────────
 
 POLICY_D0 = "D0_no_defense"
 POLICY_D1 = "D1_full_isolation"
@@ -97,6 +99,7 @@ POLICY_DESCRIPTIONS = {
     POLICY_D4: "Risk-adaptive — LOW→share, MEDIUM→tenant-restrict, HIGH→isolate",
 }
 
+# ── Policy decision dataclass ─────────────────────────────────────────────────
 
 @dataclass
 class PolicyDecision:
@@ -160,6 +163,7 @@ class PolicyDecision:
         }
 
 
+# ── Policy engine ─────────────────────────────────────────────────────────────
 
 class CachePolicyEngine:
     """
@@ -180,6 +184,7 @@ class CachePolicyEngine:
         self.tenant_id = tenant_id
         self._audit_log: List[dict] = []
 
+    # ── Core decision method ──────────────────────────────────────────────────
 
     def decide(
         self,
@@ -206,12 +211,13 @@ class CachePolicyEngine:
             decision = self._d2(signal, request_id)
         elif self.policy == POLICY_D3:
             decision = self._d3(signal, request_id)
-        else:
+        else:  # POLICY_D4
             decision = self._d4(signal, request_id)
 
         self._audit_log.append(decision.to_dict())
         return decision
 
+    # ── Policy implementations ────────────────────────────────────────────────
 
     def _d0(self, signal: RiskSignal, request_id: str) -> PolicyDecision:
         """D0: no defense — always share."""
@@ -322,7 +328,7 @@ class CachePolicyEngine:
                 f"conf={signal.detector_confidence:.2f}): tenant-restricted sharing. "
                 f"Entities: {signal.entity_types}. {signal.reason}"
             )
-        else:
+        else:  # LOW or CLEAN
             salt         = ""
             action       = CacheAction.SHARE
             cross_tenant = True
@@ -346,12 +352,14 @@ class CachePolicyEngine:
             tenant_id                    = self.tenant_id,
         )
 
+    # ── Helpers ───────────────────────────────────────────────────────────────
 
     def _tenant_salt(self) -> str:
         """Return a deterministic, short salt derived from the tenant ID."""
         h = hashlib.sha256(self.tenant_id.encode()).hexdigest()[:8]
         return f"[T:{h}]"
 
+    # ── Audit log ─────────────────────────────────────────────────────────────
 
     @property
     def audit_log(self) -> List[dict]:

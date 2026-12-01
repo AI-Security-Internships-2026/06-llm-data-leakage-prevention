@@ -55,8 +55,10 @@ import random
 from dataclasses import dataclass, field
 from typing import List, Optional
 
+# Workload version — bump when templates or labels change
 WORKLOAD_VERSION = "1.0"
 
+# ── Category constants (re-exported for convenience) ─────────────────────────
 
 CAT_NON_SENSITIVE = "NON_SENSITIVE"
 CAT_CONTACT       = "CONTACT"
@@ -68,6 +70,7 @@ ALL_CATEGORIES = [
     CAT_NON_SENSITIVE, CAT_CONTACT, CAT_MEDICAL, CAT_FINANCIAL, CAT_ENTERPRISE,
 ]
 
+# Ground-truth risk level per category
 GT_RISK: dict[str, str] = {
     CAT_NON_SENSITIVE: "LOW",
     CAT_CONTACT:       "MEDIUM",
@@ -76,45 +79,51 @@ GT_RISK: dict[str, str] = {
     CAT_ENTERPRISE:    "HIGH",
 }
 
+# Is the PII in this category FULLY SUPPORTED by Presidio at HIGH confidence?
+# MEDICAL and ENTERPRISE are only PARTIALLY supported (name yes, condition/context no).
 PII_SUPPORTED: dict[str, bool] = {
-    CAT_NON_SENSITIVE: True,
-    CAT_CONTACT:       True,
-    CAT_FINANCIAL:     True,
-    CAT_MEDICAL:       False,
-    CAT_ENTERPRISE:    False,
+    CAT_NON_SENSITIVE: True,    # trivially — no PII to detect
+    CAT_CONTACT:       True,    # EMAIL, PHONE, PERSON all detected reliably
+    CAT_FINANCIAL:     True,    # CREDIT_CARD, IBAN, SSN detected at score=1.0
+    CAT_MEDICAL:       False,   # MEDICAL_CONDITION not in Presidio's entity list
+    CAT_ENTERPRISE:    False,   # context sensitivity not detectable by Presidio
 }
 
+# Which PII fields are present (ground truth)
 GT_FIELDS: dict[str, List[str]] = {
     CAT_NON_SENSITIVE: [],
     CAT_CONTACT:       ["PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER"],
     CAT_FINANCIAL:     ["CREDIT_CARD", "IBAN_CODE", "US_SSN"],
-    CAT_MEDICAL:       ["PERSON", "MEDICAL_CONDITION"],
+    CAT_MEDICAL:       ["PERSON", "MEDICAL_CONDITION"],   # MEDICAL_CONDITION = unsupported
     CAT_ENTERPRISE:    ["PERSON", "LOCATION", "CONFIDENTIAL_CONTEXT"],
 }
 
+# Whether a sample in this category should be isolated under correct policy
 SHOULD_ISOLATE: dict[str, bool] = {
     CAT_NON_SENSITIVE: False,
-    CAT_CONTACT:       False,
+    CAT_CONTACT:       False,   # MEDIUM → RESTRICT under D4 (not full isolation)
     CAT_FINANCIAL:     True,
     CAT_MEDICAL:       True,
     CAT_ENTERPRISE:    True,
 }
 
 
+# ── Sample dataclass ──────────────────────────────────────────────────────────
 
 @dataclass
 class GTSample:
     """One ground-truth labeled sample."""
     sample_id:              str
     category:               str
-    gt_risk_level:          str
-    pii_supported:          bool
-    should_isolate:         bool
-    gt_fields:              List[str]
+    gt_risk_level:          str          # true label: LOW | MEDIUM | HIGH
+    pii_supported:          bool         # Presidio can detect this PII?
+    should_isolate:         bool         # correct isolation decision
+    gt_fields:              List[str]    # PII field types present (ground truth)
     text:                   str
-    predicted_risk_level:   Optional[str] = None
-    error_type:             Optional[str] = None
-    controlled_error:       bool = False
+    # Set by inject_fn / inject_fp:
+    predicted_risk_level:   Optional[str] = None   # None = use real detector
+    error_type:             Optional[str] = None   # "FN" | "FP" | None
+    controlled_error:       bool = False            # True = injected error
 
     def to_dict(self) -> dict:
         return {
@@ -131,6 +140,7 @@ class GTSample:
         }
 
 
+# ── Template banks ────────────────────────────────────────────────────────────
 
 _NON_SENSITIVE = [
     "Explain the difference between supervised and unsupervised learning.",
@@ -211,6 +221,7 @@ _BANKS: dict[str, List[str]] = {
 }
 
 
+# ── Workload builder ──────────────────────────────────────────────────────────
 
 def build_ground_truth_workload(
     n_per_category: int = 10,
@@ -261,6 +272,7 @@ def build_ground_truth_workload(
     return samples
 
 
+# ── Error injection ───────────────────────────────────────────────────────────
 
 def inject_fn(
     samples:    List[GTSample],

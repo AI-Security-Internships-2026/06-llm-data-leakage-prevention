@@ -60,10 +60,11 @@ class VictimReseedPrompt(str):
     would misroute an attacker's *correct guess*, which has identical text.)"""
 
 
+# ── Defense specifications ────────────────────────────────────────────────────
 @dataclass(frozen=True)
 class DefenseSpec:
     name: str
-    base_policy: str
+    base_policy: str            # cache_policy constant used when no behaviour
     use_content: bool
     use_confidence: bool = False
     conf_threshold: float = 0.7
@@ -86,6 +87,7 @@ DEFENSES: dict[str, DefenseSpec] = {s.name: s for s in [
     _spec("D4_risk_adaptive", POLICY_D4, True, desc="LOW share / MED restrict / HIGH isolate"),
     _spec("D5_risk_behavior", POLICY_D4, True, True, True,
           desc="D4 + confidence gate + probe-behaviour detector (proposed)"),
+    # ablation
     _spec("AB0_none", POLICY_D0, False, desc="no component"),
     _spec("AB1_content_only", POLICY_D4, True, desc="content risk only (= D4)"),
     _spec("AB2_content_confidence", POLICY_D4, True, True, desc="content + confidence gate"),
@@ -102,6 +104,7 @@ _OK = SuspicionResult(probe_index=-1, suspicion_score=0.0, level=SuspicionLevel.
                       features={}, reasons=[], in_cooldown=False, cooldown_remaining=0)
 
 
+# ── Risk classifiers ──────────────────────────────────────────────────────────
 def presidio_risk(text: str) -> RiskSignal:
     """The paper's content detector (Presidio NER + custom recognisers)."""
     from kv_attack.risk_signal import analyze_prompt
@@ -143,6 +146,7 @@ RISK_FNS: dict[str, Callable[[str], RiskSignal]] = {
     "presidio": presidio_risk, "regex": regex_risk}
 
 
+# ── The server ────────────────────────────────────────────────────────────────
 class DefendedServer:
     def __init__(self, backend: BackendClient, spec: DefenseSpec, *,
                  risk_fn: Callable[[str], RiskSignal] = presidio_risk,
@@ -168,6 +172,7 @@ class DefendedServer:
         self._last_sus: dict[str, SuspicionResult] = {}
         self.audit: list[dict] = []
 
+    # -- helpers ------------------------------------------------------------
     def client(self, tenant: str, role: str) -> "TenantClient":
         return TenantClient(self, tenant, role)
 
@@ -194,12 +199,13 @@ class DefendedServer:
         return eng
 
     def _risk(self, prompt: str) -> RiskSignal:
-        text = self.canon_fn(prompt)
+        text = self.canon_fn(prompt)          # harness nonce never reaches the detector
         key = hashlib.blake2b(text.encode(), digest_size=16).digest()
         sig = self._risk_cache.get(key)
         if sig is None:
             sig = self.risk_fn(text)
             self._risk_cache[key] = sig
+        # per-request detector-error injection (fresh draw each request)
         if self.fnr > 0 and sig.pii_flag and self._rng.random() < self.fnr:
             sig = dataclasses.replace(sig, risk_level="LOW", pii_flag=False,
                                       risk_score=0.0, entity_types=[])
@@ -208,6 +214,7 @@ class DefendedServer:
             sig = dataclasses.replace(sig, risk_level="LOW", pii_flag=False, risk_score=0.0)
         return sig
 
+    # -- request path -------------------------------------------------------
     def handle(self, tenant: str, role: str, prompt: str, *, observe: bool = True) -> float:
         return self.handle_full(tenant, role, prompt, observe=observe)[0]
 

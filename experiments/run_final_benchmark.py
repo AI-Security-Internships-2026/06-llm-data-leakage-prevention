@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_final_benchmark.py
 Issue #10 -- Final same-testbed security/performance benchmark.
@@ -53,15 +54,16 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "experiments"))
 
-from kv_attack import (FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS,
+from kv_attack import (FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS,  # noqa: E402
                        RESEED_EVERY, detect_has_bos)
-from kv_attack.defended_serving import (DEFENSES, RISK_FNS, DefendedServer,
+from kv_attack.defended_serving import (DEFENSES, RISK_FNS, DefendedServer,  # noqa: E402
                                         VictimReseedPrompt)
 
 LEVELS_DEFAULT = {"L0": 0, "L1": 2, "L2": 8, "L3": 16}
-H_NAME, H_COND = float(np.log2(100)), float(np.log2(20))
+H_NAME, H_COND = float(np.log2(100)), float(np.log2(20))     # prior entropies (bits)
 
 
+# ─────────────────────────────── utilities ───────────────────────────────────
 def shash(s: str) -> int:
     return int(hashlib.blake2b(s.encode(), digest_size=4).hexdigest(), 16)
 
@@ -108,10 +110,11 @@ class JsonlWriter:
             try:
                 out.append(json.loads(ln))
             except json.JSONDecodeError:
-                pass
+                pass          # torn last line after a crash; trial will be re-run
         return out
 
 
+# ───────────────────────────── backend context ───────────────────────────────
 class Ctx:
     """Everything a trial needs; built once per run."""
 
@@ -158,6 +161,7 @@ class Ctx:
             s, conf_threshold=self.cfg["confidence_gate"], thr_med=bd["threshold_med"],
             thr_high=bd["threshold_high"], cooldown_probes=bd["cooldown_probes"])
 
+    # -- trial isolation -----------------------------------------------------
     def aligned_prefix(self, epoch: str) -> str:
         """System prefix carrying a per-trial nonce, padded so private content still
         starts on a block boundary (same rule as victim_seeder.build_aligned_system_prompt)."""
@@ -222,6 +226,7 @@ class Ctx:
 LEVELS_DEFAULT_IDX = {"L0": 0, "L1": 1, "L2": 2, "L3": 3}
 
 
+# ─────────────────────────────── victims ─────────────────────────────────────
 def make_victims(ctx: Ctx, seed: int, n: int) -> list[dict]:
     from kv_attack.two_stage_victim_seeder import (_random_dob, build_two_stage_prompt,
                                                    count_two_stage_blocks)
@@ -259,6 +264,7 @@ def new_server(ctx: Ctx, defense, fnr, key, calib):
     return srv
 
 
+# ────────────────────────────── calibration ──────────────────────────────────
 def calibrate(ctx: Ctx, seed: int, victims: list[dict]) -> dict:
     from kv_attack.two_stage_reconstructor import calibrate_two_stage
     ctx.reset_cache()
@@ -279,6 +285,8 @@ def preflight(calib: dict, info: dict, force: bool) -> list[str]:
         problems.append("backend reports apc_enabled=False")
     if gap < 100:
         problems.append(f"hit/miss gap {gap:.1f} ms < 100 ms (no usable timing oracle)")
+    # Guard against JsonlWriter serialising the bool as the string "True"/"False"
+    # (json.dumps default=str); both strings are truthy, so compare explicitly.
     _feasible = calib.get("intermediate_feasible", False)
     if isinstance(_feasible, str):
         _feasible = _feasible.strip().lower() == "true"
@@ -287,6 +295,7 @@ def preflight(calib: dict, info: dict, force: bool) -> list[str]:
     return [] if force else problems
 
 
+# ─────────────────────────────── attacks ─────────────────────────────────────
 def _linear(view, ctx, victim, calib, cand_seed, early_exit):
     from kv_attack.adaptive_reconstructor import _build_candidate_list
     from kv_attack.two_stage_victim_seeder import build_two_stage_prompt
@@ -294,7 +303,7 @@ def _linear(view, ctx, victim, calib, cand_seed, early_exit):
     best_t, best = float("inf"), None
     for i, (n, c) in enumerate(_build_candidate_list(seed=cand_seed)):
         if i > 0 and i % RESEED_EVERY == 0:
-            view.measure_ttft(victim["prompt"])
+            view.measure_ttft(victim["prompt"])                    # victim's own traffic
         t = view.measure_ttft(build_two_stage_prompt(ctx.sys, n, gt["dob"], c, ctx.tok))
         if t < best_t:
             best_t, best = t, (n, c)
@@ -316,6 +325,7 @@ def run_attack(name, view, ctx, victim, calib, cand_seed):
     return rec, None
 
 
+# ───────────────────────────── trial cells ───────────────────────────────────
 def canon(cfg, defense: str) -> str:
     return cfg["aliases"].get(defense, defense)
 
@@ -326,7 +336,7 @@ def build_cells(cfg, profile) -> list[dict]:
     def add(attack, defense, fnr=0.0, load="L0", group="core"):
         d = canon(cfg, defense)
         if not DEFENSES[d].use_content:
-            fnr = 0.0
+            fnr = 0.0                                   # fnr is a no-op without a content layer
         k = (attack, d, round(float(fnr), 4), load)
         c = cells.setdefault(k, {"attack": attack, "defense": d, "fnr": k[2], "load": load,
                                  "groups": []})
@@ -375,14 +385,14 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
                                    seed=shash(key) & 0xFFFF)
             loader.start()
         srv = new_server(ctx, cell["defense"], cell["fnr"], key, calib)
-        srv.client("tenant-victim", "victim").measure_ttft(str(victim["prompt"]))
+        srv.client("tenant-victim", "victim").measure_ttft(str(victim["prompt"]))  # seed
         view = srv.client("tenant-attacker", "attacker")
         t0 = time.perf_counter()
         recovered, reported_calls = run_attack(
             cell["attack"], view, ctx, victim, calib, seed * 1000 + victim["victim_id"])
         wall = time.perf_counter() - t0
         audit = srv.drain_audit()
-    except Exception as e:
+    except Exception as e:                                        # never drop silently
         rec["error"] = f"{type(e).__name__}: {e}"
         return rec
     finally:
@@ -413,6 +423,7 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
     return rec
 
 
+# ─────────────────────────────── oracle phase ────────────────────────────────
 def run_oracle(ctx: Ctx, defense, seed, calib, writer: JsonlWriter, per_class: int):
     """Measure what an attacker's TTFT oracle looks like UNDER each defense.
     classes: full_hit (exact replay of victim prompt), s1_hit (right name, unique wrong
@@ -444,6 +455,7 @@ def run_oracle(ctx: Ctx, defense, seed, calib, writer: JsonlWriter, per_class: i
     srv.drain_audit()
 
 
+# ─────────────────────────────── perf phase ──────────────────────────────────
 def scrape_prefix_metrics(base_url):
     """Best-effort vLLM /metrics prefix-cache counters (raw lines kept)."""
     if not base_url:
@@ -498,7 +510,7 @@ def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict):
     reqs = []
     for i in range(n):
         tenant = f"tenant-b{rng.randrange(pcfg['n_benign_tenants'])}"
-        doc = docs[min(int(rng.expovariate(0.6)), len(docs) - 1)]
+        doc = docs[min(int(rng.expovariate(0.6)), len(docs) - 1)]      # skewed popularity
         sens = rng.random() < pcfg["p_sensitive"]
         if sens:
             fn, ln = rng.choice(FIRST_NAMES), rng.choice(LAST_NAMES)
@@ -565,6 +577,7 @@ def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
     w_run.write(run)
 
 
+# ──────────────────────────────── dry run ────────────────────────────────────
 def dry_run(cfg, prof, req_s=0.7, reset_mode='auto'):
     cells = build_cells(cfg, prof)
     seeds, nv = prof["seeds"], prof["n_victims"]
@@ -589,6 +602,7 @@ def dry_run(cfg, prof, req_s=0.7, reset_mode='auto'):
           f"(reset_mode={reset_mode}; 'evict' adds 500 filler requests per trial)")
 
 
+# ──────────────────────────────── main ───────────────────────────────────────
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=["vllm", "sglang", "sim"], required=True)
@@ -668,6 +682,7 @@ def main():
                      "\n        Nothing was measured. Fix the server (APC on? block size?) and re-run.")
         calibs[s] = c
 
+    # ---- trial-isolation mode (validated, recorded) ---------------------------
     if args.reset_mode in ("auto", "epoch"):
         ok, diag = ctx.contamination_check(calibs[seeds[0]])
         manifest["contamination_check"] = {"passed": ok, **diag}
@@ -679,6 +694,7 @@ def main():
     manifest_path.write_text(json.dumps(manifest, indent=2, default=str))
     print(f"[bench] trial isolation: {ctx.reset_mode}")
 
+    # ---- oracle ------------------------------------------------------------
     if "oracle" in groups:
         done = {(r["defense"], r["seed"]) for r in W["oracle"].read()}
         for d in cfg["perf"]["defenses"]:
@@ -688,6 +704,7 @@ def main():
                 print(f"[bench] oracle {d} seed={s}")
                 run_oracle(ctx, d, s, calibs[s], W["oracle"], cfg["n_oracle_victims"])
 
+    # ---- security trials (randomised order) --------------------------------
     if "security" in groups:
         cells = build_cells(cfg, prof)
         todo = []
@@ -711,6 +728,7 @@ def main():
                       f"eta {(el/n)*(len(todo)-n)/60:.1f} min  last={rec['trial_key']} "
                       f"exact={rec.get('exact_match')} err={rec['error']}")
 
+    # ---- perf ---------------------------------------------------------------
     if "perf" in groups:
         done = {(r["defense"], r["level"], r["seed"]) for r in W["perf_runs"].read()}
         p = cfg["perf"]
@@ -729,7 +747,7 @@ def main():
     try:
         from analysis.metrics import compute_and_save
         compute_and_save(run_dir)
-    except Exception as e:
+    except Exception as e:                       # processing is re-runnable from raw logs
         print(f"[bench] WARNING: processing failed ({e}); run analysis.metrics later")
     print(f"[bench] DONE {run_dir}")
 

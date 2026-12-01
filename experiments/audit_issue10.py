@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """experiments/audit_issue10.py -- machine-checkable audit of pre-Issue-10 artifacts.
 Re-derives each finding from experiments/results; writes docs/paper/ISSUE10_AUDIT_FINDINGS.json.
 Read-only: never modifies raw results."""
@@ -11,11 +12,13 @@ def load(p):
     try: return json.load(open(p))
     except Exception as e: return e
 
+# 1 corrupted raw files
 for p in sorted(R.glob("*.json")):
     d = load(p)
     if isinstance(d, Exception):
         add("HIGH", "CORRUPT_JSON", f"{p.name} is not valid JSON", error=str(d)[:120])
 
+# 2 canonical A2 numbers vs claim matrix / paper_numbers
 w13, pn = load(R/"kv_week13_final.json"), load(R/"paper_numbers.json")
 matrix = (Path(__file__).resolve().parent.parent/"docs/paper/claim_evidence_matrix.md").read_text()
 agg = w13["aggregate"]
@@ -31,11 +34,13 @@ if abs(t1_pn - t1_art) > 1:
     add("MED", "THRESHOLD_MISMATCH", "paper_numbers.json reports analytical T1/T2 while the attack used calibrated ones",
         paper_numbers_t1=t1_pn, used_t1=t1_art)
 
+# 3 A0 vs A2 same testbed?
 b50 = load(R/"kv_attack_results_50.json")
 if b50["model"] != w13["model"]:
     add("HIGH", "NOT_SAME_TESTBED", "A0 baseline and A2 ran on different models/templates; the '>10x' comparison crosses testbeds",
         a0_model=b50["model"], a2_model=w13["model"])
 
+# 4 defense-eval validity
 for p in sorted(R.glob("defense-eval-*.json")):
     d = load(p)
     if isinstance(d, Exception): continue
@@ -50,6 +55,7 @@ for p in sorted(R.glob("defense-eval-*.json")):
     if not any(k.startswith("D5") for k in d.get("policy_isolation", {})):
         add("HIGH", "NO_D5", f"{p.name}: contains no D5 results", policies=list(d.get("policy_isolation", {})))
 
+# 5 ablation sample size / instability
 ab = []
 for p in sorted(R.glob("ablation-*.json")):
     d = load(p)
@@ -61,10 +67,12 @@ if len(ab) >= 2:
     if len(set(a3.values())) > 1:
         add("HIGH", "AB3_UNSTABLE", "AB3 (behaviour-only) ASR differs between runs (depends on probe timing assumption)", asr_by_run=a3)
 
+# 6 missing artifacts required by the old reproducer
 for pref in ("a1-attack", "d5-eval"):
     if not glob.glob(str(R/f"{pref}-*.json")):
         add("HIGH", "MISSING_ARTIFACT", f"no {pref}-*.json: attack A1 / defense D5 never evaluated under that name")
 
+# 7 A2 ASR across runs
 lt = load(R/"load-test-2026-09-22-ddd807bd.json"); bc = load(R/"backend-cmp-2026-09-25-59c23b91.json")
 add("INFO", "A2_ASR_ACROSS_RUNS", "A2 ASR differs between earlier issues (different thresholds/seeds/n)",
     week13_final=agg["success_rate"], load_test_L0=lt["levels"][0]["attack"]["asr"],

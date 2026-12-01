@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/check_consistency.py
 ==================================
@@ -88,9 +89,9 @@ def _load(name: str) -> dict:
 def _check_required_artifacts(c: _Checker) -> None:
     print("\n[1] Required result artifacts")
     required = [
-        "kv_attack_results_50.json",
-        "kv_week13_final.json",
-        "kv_pareto_final.json",
+        "kv_attack_results_50.json",   # baseline 50-victim
+        "kv_week13_final.json",         # paper two-stage run
+        "kv_pareto_final.json",         # Pareto / mitigation
     ]
     recommended = [
         "kv_mitigation_results.json",
@@ -120,6 +121,7 @@ def _check_sample_counts(c: _Checker) -> None:
         if n is not None:
             c.warn(n >= 30, f"Paper n_victims >= 30 (Issue #2 target)",
                    f"got {n} — acceptable for smoke test, need ≥30 for paper")
+        # Results array length matches n_victims
         res = w13.get("results", [])
         c.check(len(res) == n, f"results[] length == n_victims",
                 f"len(results)={len(res)}, n_victims={n}")
@@ -152,6 +154,7 @@ def _check_analytical_labeling(c: _Checker) -> None:
 
     nums = pn.get("numbers", {})
 
+    # These keys MUST be tagged analytical_simulated
     must_be_analytical = [
         "e_q_theoretical_twostage",
         "q_max_theoretical_twostage",
@@ -167,6 +170,7 @@ def _check_analytical_labeling(c: _Checker) -> None:
                 f"found tag='{tag}'"
             )
 
+    # These keys must NOT be tagged analytical_simulated
     must_be_empirical_or_derived = [
         "paper_exact_recovery_rate",
         "paper_mean_total_api_calls",
@@ -181,6 +185,7 @@ def _check_analytical_labeling(c: _Checker) -> None:
                 f"found tag='{tag}'"
             )
 
+    # No MISSING values in required fields
     missing = pn.get("_meta", {}).get("missing_values", [])
     critical_required = ["paper_exact_recovery_rate", "baseline_mean_api_calls"]
     for k in critical_required:
@@ -191,15 +196,20 @@ def _check_analytical_labeling(c: _Checker) -> None:
 
 def _check_blq_naming(c: _Checker) -> None:
     print("\n[5] BLQ / EERQ terminology")
+    # Check that two_stage_reconstructor.py does not present E[Q] as a
+    # newly invented metric — it should either implement a proper definition
+    # or be renamed.
     recon = _REPO / "src" / "kv_attack" / "two_stage_reconstructor.py"
     if recon.exists():
         src = recon.read_text()
+        # Must not call blq a "newly invented metric" without qualification
         has_blq  = "BLQ" in src or "blq" in src
         has_note = "bits/query" in src or "information" in src.lower()
         c.check(has_blq and has_note,
                 "BLQ usage in two_stage_reconstructor.py has information-theoretic context",
                 "If BLQ is purely novel, rename to EERQ per Issue #3")
 
+    # Check paper_numbers.json BLQ note
     pn_file = _RESULTS / "paper_numbers.json"
     if pn_file.exists():
         with open(pn_file) as fh:
@@ -241,6 +251,7 @@ def _check_reproducibility(c: _Checker) -> None:
         run3 = _gen(seed=99, n=5)
         c.check(run1 != run3, "Different seed (99) → different victim set")
 
+        # Candidate ordering should also be deterministic (FIRST_NAMES is a list)
         c.check(FIRST_NAMES == FIRST_NAMES[:], "Candidate vocabulary is stable across imports")
 
     except Exception as exc:

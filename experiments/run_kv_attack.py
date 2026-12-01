@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_kv_attack.py
 =============================
@@ -42,17 +43,20 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+# ── Path setup ────────────────────────────────────────────────────────────────
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "src"))
 
 
+# ── Lazy YAML loader (stdlib-only fallback) ───────────────────────────────────
 
 def _load_yaml(path: str) -> dict:
     try:
-        import yaml
+        import yaml                                   # type: ignore
         with open(path) as fh:
             return yaml.safe_load(fh)
     except ImportError:
+        # Minimal YAML parser for our simple key: value configs
         import re
         cfg: dict[str, Any] = {}
         current: dict = cfg
@@ -64,6 +68,7 @@ def _load_yaml(path: str) -> dict:
                 if not stripped or stripped.startswith("#"):
                     continue
                 indent = len(line) - len(stripped)
+                # Pop stack back to correct depth
                 while len(stack) > 1 and stack[-1][0] >= indent:
                     stack.pop()
                 current = stack[-1][1]
@@ -77,6 +82,7 @@ def _load_yaml(path: str) -> dict:
                         stack.append((indent + 2, new_dict))
                     else:
                         v = v.split("#")[0].strip()
+                        # Type coercion
                         if v.lower() == "true":
                             current[k] = True
                         elif v.lower() == "false":
@@ -92,6 +98,7 @@ def _load_yaml(path: str) -> dict:
         return cfg
 
 
+# ── CLI ───────────────────────────────────────────────────────────────────────
 
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
@@ -109,6 +116,7 @@ def _parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
+# ── Config merging ────────────────────────────────────────────────────────────
 
 def _merge_overrides(cfg: dict, args: argparse.Namespace) -> dict:
     if args.n_victims is not None:
@@ -122,6 +130,7 @@ def _merge_overrides(cfg: dict, args: argparse.Namespace) -> dict:
     return cfg
 
 
+# ── Environment capture ───────────────────────────────────────────────────────
 
 def _capture_env(cfg: dict) -> dict:
     env: dict[str, Any] = {
@@ -130,6 +139,7 @@ def _capture_env(cfg: dict) -> dict:
         "cwd": os.getcwd(),
         "timestamp_utc": datetime.datetime.utcnow().isoformat() + "Z",
     }
+    # Package versions
     for pkg in ("openai", "transformers", "numpy", "scipy", "torch"):
         try:
             import importlib
@@ -137,18 +147,21 @@ def _capture_env(cfg: dict) -> dict:
             env[f"{pkg}_version"] = getattr(m, "__version__", "unknown")
         except ImportError:
             env[f"{pkg}_version"] = "not_installed"
+    # Git commit
     try:
         env["git_commit"] = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL
         ).decode().strip()
     except Exception:
         env["git_commit"] = "unavailable"
+    # Exact command
     env["command"] = " ".join(sys.argv)
     env["backend_name"] = cfg.get("backend", {}).get("name", "unknown")
     env["model_id"] = cfg.get("backend", {}).get("model_id", "unknown")
     return env
 
 
+# ── Victim generation (deterministic) ────────────────────────────────────────
 
 def _generate_victims(cfg: dict) -> list[dict]:
     from kv_attack import FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS
@@ -179,6 +192,7 @@ def _generate_victims(cfg: dict) -> list[dict]:
     return victims
 
 
+# ── Backend factory ───────────────────────────────────────────────────────────
 
 def _build_backend(cfg: dict):
     from kv_attack.backends import get_backend
@@ -210,6 +224,7 @@ def _build_backend(cfg: dict):
         raise ValueError(f"Unknown backend: {name!r}")
 
 
+# ── Simplified mock-backend attack loop ───────────────────────────────────────
 
 def _run_mock_attack(cfg: dict, victims: list[dict], backend) -> list[dict]:
     """
@@ -227,22 +242,25 @@ def _run_mock_attack(cfg: dict, victims: list[dict], backend) -> list[dict]:
 
     pcfg = cfg.get("probes", {})
     n_r1 = pcfg.get("n_repeats_stage1", N_REPEATS_STAGE1)
-    n_r2 = pcfg.get("n_repeats_stage2", N_REPEATS_FAST)
+    n_r2 = pcfg.get("n_repeats_stage2", N_REPEATS_FAST)   # Stage 2 uses fast (1-repeat)
     n_rc = pcfg.get("n_repeats_confirm", N_REPEATS_CONFIRM)
 
     tcfg = cfg.get("thresholds", {})
     t1   = tcfg.get("t1_ms", 438.8)
     t2   = tcfg.get("t2_ms", 177.1)
 
+    # Build candidate spaces
     seed = cfg.get("victims", {}).get("seed", 42)
     rng  = random.Random(seed + 9999)
 
+    # Use fixed vocabulary from kv_attack module
     names      = [f"{fn} {ln}" for fn in FIRST_NAMES for ln in LAST_NAMES]
     conditions = MEDICAL_CONDITIONS[:]
 
     results = []
 
     for v in victims:
+        # Seed victim into backend (inject expected TTFT pattern)
         if hasattr(backend, "seed_victim"):
             backend.seed_victim(v["victim_id"], v["name"], v["condition"])
 
@@ -250,10 +268,12 @@ def _run_mock_attack(cfg: dict, victims: list[dict], backend) -> list[dict]:
         stage1_calls = 0
         stage2_calls = 0
 
+        # ── Stage 1: name elimination ─────────────────────────────────────
         found_name: str | None = None
         for pi, cand_name in enumerate(names):
             ttfts = []
             for _ in range(n_r1):
+                # Minimal sentinel probe string
                 prompt = (
                     f"||VICTIM::{v['victim_id']}||"
                     f"||NAME_SENTINEL::{cand_name}||"
@@ -274,6 +294,7 @@ def _run_mock_attack(cfg: dict, victims: list[dict], backend) -> list[dict]:
                 found_name = cand_name
                 break
 
+        # ── Stage 2: condition scan ───────────────────────────────────────
         found_cond: str | None = None
         if found_name is not None:
             for pi, cand_cond in enumerate(conditions):
@@ -299,6 +320,7 @@ def _run_mock_attack(cfg: dict, victims: list[dict], backend) -> list[dict]:
                     found_cond = cand_cond
                     break
 
+        # ── Confirmation ──────────────────────────────────────────────────
         confirm_calls = 0
         if found_name and found_cond:
             for _ in range(n_rc):
@@ -330,12 +352,14 @@ def _run_mock_attack(cfg: dict, victims: list[dict], backend) -> list[dict]:
             "probes"          : probes,
         })
 
+        # Evict victim from mock cache
         if hasattr(backend, "clear_victim"):
             backend.clear_victim(v["victim_id"])
 
     return results
 
 
+# ── Aggregate metrics ─────────────────────────────────────────────────────────
 
 def _aggregate(results: list[dict]) -> dict:
     import numpy as np
@@ -347,8 +371,13 @@ def _aggregate(results: list[dict]) -> dict:
     s1c   = [r.get("stage1_api_calls", 0) for r in results]
     s2c   = [r.get("stage2_api_calls", 0) for r in results]
 
-    H0 = 10.9658
-    BLQ_LINEAR = H0 / 1302.5
+    H0 = 10.9658  # bits — log2(100 names × 20 conditions)
+    # Fixed 2026-10-11: was 0.014383 = H0/762.4, the mean query count from the
+    # 5-victim baseline run. Issue #2 later established the n=50 baseline
+    # (kv_attack_results_50.json, mean_total_api_calls=1302.5) as canonical;
+    # this constant was never updated to match. See claim_evidence_matrix.md
+    # and the matching fix in two_stage_reconstructor.py:BLQ_LINEAR_WEEK12_EXPECTED.
+    BLQ_LINEAR = H0 / 1302.5  # 0.00842 — n=50 baseline (kv_attack_results_50.json)
 
     mean_calls = float(np.mean(calls)) if calls else 0.0
     blq_emp    = H0 / max(mean_calls, 1.0)
@@ -357,7 +386,7 @@ def _aggregate(results: list[dict]) -> dict:
         "n_victims"               : n,
         "exact_recovery_count"    : int(sum(exact_recoveries)),
         "exact_recovery_rate"     : float(sum(exact_recoveries)) / n,
-        "asr"                     : float(sum(exact_recoveries)) / n,
+        "asr"                     : float(sum(exact_recoveries)) / n,  # attack success rate
         "mean_trr"                : float(np.mean(trrs)),
         "mean_total_api_calls"    : round(mean_calls, 2),
         "median_total_api_calls"  : float(np.median(calls)),
@@ -374,6 +403,7 @@ def _aggregate(results: list[dict]) -> dict:
     }
 
 
+# ── Output writer ─────────────────────────────────────────────────────────────
 
 def _write_output(
     cfg       : dict,
@@ -420,6 +450,7 @@ def _write_output(
     return out_path
 
 
+# ── Main ──────────────────────────────────────────────────────────────────────
 
 def main() -> None:
     args = _parse_args()
@@ -459,9 +490,12 @@ def main() -> None:
     binfo   = backend.get_info()
     print(f"\n[pipeline] Backend ready: {binfo.backend_name} / {binfo.model_id}")
 
+    # For vLLM backend: delegate to the full week13_harness
     if cfg["backend"]["name"] == "vllm":
         print("[pipeline] Delegating to week13_harness for vLLM run…")
         from kv_attack.week13_harness import main as w13_main
+        # week13_harness.main reads sys.argv; re-invoke via subprocess so
+        # its argparse doesn't clash with ours.
         out_dir = cfg.get("output", {}).get("dir", "experiments/results")
         cmd = [
             sys.executable, "-m", "kv_attack.week13_harness",
@@ -478,6 +512,7 @@ def main() -> None:
         ret = subprocess.run(cmd)
         sys.exit(ret.returncode)
 
+    # Mock / TGI backends: use the built-in loop
     t0      = time.time()
     results = _run_mock_attack(cfg, victims, backend)
     elapsed = time.time() - t0

@@ -21,16 +21,27 @@ Design (state this in the paper):
 Usage:
   python experiments/run_ablation.py --backend vllm \
       --base-url http://localhost:8001/v1 --n-victims 20 --seed 42
+
+Resuming (per-victim, not just per-condition):
+  If interrupted mid-condition, --resume continues from the next unfinished
+  VICTIM within that condition, not just the next unfinished condition --
+  the victims already recorded in payload["partial_<condition>"]["raw_results"]
+  are reused as-is and only the remaining ones are actually re-run against
+  the backend, so a kill partway through a 20-victim condition only costs you
+  the one in-flight victim, not the whole condition.
+  python experiments/run_ablation.py --backend vllm \
+      --base-url http://localhost:8001/v1 --resume experiments/results/ablation-....json
 """
 
-import argparse, datetime, json, uuid, os, sys, subprocess, platform
+import argparse, datetime, json, uuid, os, sys, subprocess, platform, time
 import numpy as np
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from kv_attack.probe_detector import ProbeDetector, SuspicionLevel
+from kv_attack.probe_detector import ProbeDetector, SuspicionLevel  # noqa: E402
 
+# ── Ablation condition definitions ────────────────────────────────────────────
 ABLATION_CONDITIONS = {
     "AB0_none": {
         "description": "No content detector, no behavior detection (D0 baseline)",
@@ -60,6 +71,7 @@ ABLATION_CONDITIONS = {
 }
 
 
+# ── Behavior tap ──────────────────────────────────────────────────────────────
 class AttackBlocked(Exception):
     """Raised when the behavior detector fires ALERT mid-attack."""
 
@@ -74,14 +86,14 @@ class DetectorTap:
         self.det = detector
         self.hit_thresh = hit_thresh_ms
         self.victim_prompt = victim_prompt
-        self.sim_interval_s = sim_interval_s
+        self.sim_interval_s = sim_interval_s   # simulated clock (mock backend only)
         self.n_probes = 0
 
-    def __getattr__(self, name):
+    def __getattr__(self, name):               # everything else passes through
         return getattr(self._b, name)
 
     def _observe(self, prompt, ttft_ms):
-        if prompt == self.victim_prompt:
+        if prompt == self.victim_prompt:       # victim's own traffic, not attacker's
             return
         self.n_probes += 1
         ts = self.n_probes * self.sim_interval_s if self.sim_interval_s else None
@@ -112,6 +124,44 @@ class DetectorTap:
         return out
 
 
+class ThrottleTap:
+    """Backend proxy: forwards every call unchanged, then sleeps before
+    returning. This paces how fast the NEXT request gets issued without
+    touching the measured TTFT of the CURRENT one, so it doesn't affect
+    calibration or the attack's correctness -- it only reduces how much of
+    the time the GPU is kept continuously busy, which is what drives the
+    "Volatile GPU-Util %" reading in nvidia-smi when a single sequential
+    script is hammering the server with near-zero gaps between requests.
+    Wrap backend_client with this ONCE in main(), before any DetectorTap,
+    so every condition (including calibration) gets paced uniformly."""
+
+    def __init__(self, backend, delay_s):
+        self._b = backend
+        self.delay_s = delay_s
+
+    def __getattr__(self, name):
+        return getattr(self._b, name)
+
+    def measure_ttft(self, *a, **k):
+        t = self._b.measure_ttft(*a, **k)
+        if self.delay_s:
+            time.sleep(self.delay_s)
+        return t
+
+    def measure_mean_ttft(self, *a, **k):
+        t = self._b.measure_mean_ttft(*a, **k)
+        if self.delay_s:
+            time.sleep(self.delay_s)
+        return t
+
+    def is_cache_hit(self, *a, **k):
+        out = self._b.is_cache_hit(*a, **k)
+        if self.delay_s:
+            time.sleep(self.delay_s)
+        return out
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
 def _wilson_ci(k, n, z=1.96):
     if n == 0:
         return 0.0, 0.0
@@ -155,9 +205,11 @@ def _provenance():
     return prov
 
 
+# ── One condition ─────────────────────────────────────────────────────────────
 def _run_ablation_condition(cond_name, cond_cfg, backend_client, tokenizer,
                             system_prefix, victims, t1_ms, t2_ms, args,
-                            payload, out_path, sim_interval_s):
+                            payload, out_path, sim_interval_s,
+                            resume_partial=None):
     from kv_attack.risk_signal import analyze_prompt
     from kv_attack.two_stage_reconstructor import (
         evict_cache_two_stage, reconstruct_victim_two_stage,
@@ -170,16 +222,42 @@ def _run_ablation_condition(cond_name, cond_cfg, backend_client, tokenizer,
     thr_med      = cond_cfg.get("threshold_med", 0.40)
     thr_high     = cond_cfg.get("threshold_high", 0.65)
 
+    # ── Per-victim resume: reuse already-completed victims from a partial
+    # checkpoint instead of re-running the whole condition from victim 0.
+    # This is what makes --resume cheap: a kill partway through a 20-victim
+    # condition only costs the one victim that was in flight, not the whole
+    # condition. Safe even if the file is from a fresh run (resume_partial
+    # is None in that case, so start_idx stays 0 and nothing changes).
     results = []
     cache_decisions = {"SHARE": 0, "RESTRICT": 0, "ISOLATE": 0}
+    start_idx = 0
+    if resume_partial:
+        prev_results = list(resume_partial.get("raw_results", []))
+        if len(prev_results) > len(victims):
+            raise SystemExit(
+                f"[ablation] partial_{cond_name} has {len(prev_results)} victim "
+                f"results but this run only has {len(victims)} victims -- the "
+                f"--resume file doesn't match --n-victims for this run; the "
+                f"earlier mismatch check should have caught this, so this is "
+                f"unexpected. Start a fresh run instead of resuming this file.")
+        results = prev_results
+        cache_decisions = dict(resume_partial.get("cache_decisions",
+                                                   cache_decisions))
+        start_idx = len(results)
+        if start_idx:
+            print(f"    [{cond_name}] resuming: {start_idx}/{len(victims)} "
+                  f"victims already done, continuing from victim {start_idx}")
 
     for i, vr in enumerate(victims):
+        if i < start_idx:
+            continue
         prompt_text = vr.get("system_prompt", vr.get("prompt", ""))
 
+        # Static content gate
         content_info = {}
         if use_content:
             sig = analyze_prompt(prompt_text)
-            risk_level = sig.risk_level
+            risk_level = sig.risk_level            # LOW | MEDIUM | HIGH
             content_info = {
                 "raw_risk_level": sig.risk_level,
                 "detector_confidence": round(sig.detector_confidence, 4),
@@ -240,6 +318,7 @@ def _run_ablation_condition(cond_name, cond_cfg, backend_client, tokenizer,
         results[-1].update(content_info)
         cache_decisions[action] += 1
 
+        # Checkpoint
         n = len(results); exact = sum(r["exact_match"] for r in results)
         lo, hi = _wilson_ci(exact, n)
         payload[f"partial_{cond_name}"] = {
@@ -276,6 +355,7 @@ def _run_ablation_condition(cond_name, cond_cfg, backend_client, tokenizer,
     }
 
 
+# ── Main ──────────────────────────────────────────────────────────────────────
 def main():
     p = argparse.ArgumentParser(description="Issue #10: Ablation study")
     p.add_argument("--backend", default="vllm", choices=["vllm", "sglang", "mock"])
@@ -289,6 +369,24 @@ def main():
                    help="Simulated seconds between probes for the behavior "
                         "detector's frequency feature. Defaults to 2.0 on the "
                         "mock backend (instant responses), off on real backends.")
+    p.add_argument("--probe-delay-s", type=float, default=0.0,
+                   help="Real seconds to sleep after each probe before issuing "
+                        "the next one. Does NOT affect the measured TTFT of any "
+                        "probe (sleep happens after the measurement returns), so "
+                        "it doesn't change calibration or attack correctness -- "
+                        "it only reduces how continuously busy the GPU is kept, "
+                        "for sharing the box with other users. Start around 0.5 "
+                        "and check `nvidia-smi` again; raise if still too high, "
+                        "lower if the run is taking too long. 0.0 (default) = "
+                        "no change from the original back-to-back behaviour.")
+    p.add_argument("--resume", default=None, metavar="PATH",
+                   help="Path to an existing (partial or interrupted) ablation "
+                        "output JSON from a previous run. Victims already "
+                        "recorded in it (per-condition, per-victim) are reused "
+                        "as-is rather than re-run; the saved calibration "
+                        "(t1_ms/t2_ms) is reused rather than re-measured, so "
+                        "every condition in the run is compared under the same "
+                        "thresholds. Writes continue to the SAME file.")
     args = p.parse_args()
 
     sim_interval_s = args.sim_interval_s
@@ -296,30 +394,89 @@ def main():
         sim_interval_s = 2.0
 
     os.makedirs(args.output_dir, exist_ok=True)
-    run_id   = f"ablation-{datetime.date.today()}-{uuid.uuid4().hex[:8]}"
-    out_path = Path(args.output_dir) / f"{run_id}.json"
 
-    print(f"\n{'='*60}")
-    print(f"[ablation] Issue #10 Ablation Study")
-    print(f"  Backend: {args.backend}  Victims: {args.n_victims}  Seed: {args.seed}")
-    print(f"  Conditions: {list(ABLATION_CONDITIONS.keys())}")
-    print(f"  Simulated clock: {sim_interval_s}")
-    print(f"  Output: {out_path}")
-    print(f"{'='*60}\n")
+    resumed_calib = None
+    done_conditions = set()
+    if args.resume:
+        resume_path = Path(args.resume)
+        if not resume_path.exists():
+            raise SystemExit(f"[ablation] --resume path not found: {resume_path}")
+        with open(resume_path) as f:
+            payload = json.load(f)
+        out_path = resume_path
+        mismatches = [
+            (k, payload.get(k), v) for k, v in
+            [("backend", args.backend), ("n_victims", args.n_victims),
+             ("seed", args.seed)]
+            if payload.get(k) != v
+        ]
+        if mismatches:
+            raise SystemExit(
+                "[ablation] --resume file doesn't match these args — "
+                "re-run with the SAME backend/n-victims/seed as the original, "
+                "or start a fresh run instead: " +
+                ", ".join(f"{k}: saved={a} vs arg={b}" for k, a, b in mismatches))
+        resumed_calib = payload.get("calibration")
+        if not resumed_calib or "t1_ms" not in resumed_calib:
+            raise SystemExit(
+                "[ablation] --resume file has no saved calibration to reuse "
+                "(it was interrupted before calibration finished) — just "
+                "start a fresh run instead of resuming this one.")
+        done_conditions = {r["condition"] for r in payload.get("results", [])}
+        run_id = payload["run_id"]
+        # Per-victim progress within the NEXT not-yet-finished condition, so
+        # the printout below is honest about how much work remains rather
+        # than implying a whole condition will be redone.
+        remaining = [c for c in ABLATION_CONDITIONS if c not in done_conditions]
+        in_flight = None
+        if remaining:
+            partial = payload.get(f"partial_{remaining[0]}")
+            if partial:
+                in_flight = (remaining[0], partial.get("n_done", 0),
+                            partial.get("n_total", args.n_victims))
+        print(f"\n{'='*60}")
+        print(f"[ablation] RESUMING {run_id}")
+        print(f"  Fully done:   {sorted(done_conditions) or '(none)'}")
+        print(f"  Remaining:    {remaining}")
+        if in_flight:
+            cond, done_n, total_n = in_flight
+            print(f"  In progress:  {cond} — {done_n}/{total_n} victims already "
+                  f"done, resuming from victim {done_n}")
+        print(f"  Reusing calibration: T1={resumed_calib['t1_ms']:.1f}ms  "
+              f"T2={resumed_calib['t2_ms']:.1f}ms")
+        print(f"  Output: {out_path}")
+        print(f"{'='*60}\n")
+        if set(ABLATION_CONDITIONS) <= done_conditions:
+            print("[ablation] All conditions already complete in this file — "
+                  "nothing to do.")
+            return
+    else:
+        run_id   = f"ablation-{datetime.date.today()}-{uuid.uuid4().hex[:8]}"
+        out_path = Path(args.output_dir) / f"{run_id}.json"
 
-    payload = {
-        "run_id": run_id, "issue": 10, "study": "ablation",
-        "backend": args.backend, "model_id": args.model_id,
-        "base_url": args.base_url, "n_victims": args.n_victims,
-        "n_calib": args.n_calib, "seed": args.seed,
-        "simulated_clock_interval_s": sim_interval_s,
-        "provenance": _provenance(),
-        "conditions_config": ABLATION_CONDITIONS,
-        "results": [], "status": "running",
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-    }
-    _incremental_save(out_path, payload)
+        print(f"\n{'='*60}")
+        print(f"[ablation] Issue #10 Ablation Study")
+        print(f"  Backend: {args.backend}  Victims: {args.n_victims}  Seed: {args.seed}")
+        print(f"  Conditions: {list(ABLATION_CONDITIONS.keys())}")
+        print(f"  Simulated clock: {sim_interval_s}")
+        print(f"  Output: {out_path}")
+        print(f"  (interrupted? resume later with: --resume {out_path})")
+        print(f"{'='*60}\n")
 
+        payload = {
+            "run_id": run_id, "issue": 10, "study": "ablation",
+            "backend": args.backend, "model_id": args.model_id,
+            "base_url": args.base_url, "n_victims": args.n_victims,
+            "n_calib": args.n_calib, "seed": args.seed,
+            "simulated_clock_interval_s": sim_interval_s,
+            "provenance": _provenance(),
+            "conditions_config": ABLATION_CONDITIONS,
+            "results": [], "status": "running",
+            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+        _incremental_save(out_path, payload)
+
+    # ── Setup backend ─────────────────────────────────────────────────────────
     from openai import OpenAI
     from transformers import AutoTokenizer
     from kv_attack import detect_has_bos
@@ -343,6 +500,11 @@ def main():
         from kv_attack.backends.two_stage_mock_backend import TwoStageMockBackend
         backend_client = TwoStageMockBackend(seed=args.seed)
 
+    if args.probe_delay_s:
+        print(f"[ablation] Pacing: sleeping {args.probe_delay_s}s after every "
+              f"probe (to keep GPU utilization down while sharing the box)")
+        backend_client = ThrottleTap(backend_client, args.probe_delay_s)
+
     print(f"[ablation] Seeding {args.n_victims} victims (seed={args.seed})...")
     victims = seed_victims_two_stage(
         client=client, tokenizer=tokenizer, system_prefix=system_prefix,
@@ -354,27 +516,40 @@ def main():
     if "prompt" not in victims[0]:
         raise RuntimeError("Victim records lack 'prompt'; DetectorTap needs it.")
 
-    print(f"[ablation] Calibrating thresholds ({args.n_calib} probes)...")
-    calib = calibrate_two_stage(
-        backend=backend_client, tokenizer=tokenizer, system_prefix=system_prefix,
-        victim_record=victims[0], n_samples=args.n_calib)
-    t1_ms = calib["t1_threshold_ms"]
-    t2_ms = calib["t2_threshold_ms"]
-    print(f"[ablation] T1={t1_ms:.1f}ms  T2={t2_ms:.1f}ms")
+    if resumed_calib is not None:
+        t1_ms = resumed_calib["t1_ms"]
+        t2_ms = resumed_calib["t2_ms"]
+        print(f"[ablation] Skipping calibration — reusing saved T1={t1_ms:.1f}ms  "
+              f"T2={t2_ms:.1f}ms (so every condition in this run shares the same "
+              f"thresholds, resumed or not)")
+    else:
+        print(f"[ablation] Calibrating thresholds ({args.n_calib} probes)...")
+        calib = calibrate_two_stage(
+            backend=backend_client, tokenizer=tokenizer, system_prefix=system_prefix,
+            victim_record=victims[0], n_samples=args.n_calib)
+        t1_ms = calib["t1_threshold_ms"]
+        t2_ms = calib["t2_threshold_ms"]
+        print(f"[ablation] T1={t1_ms:.1f}ms  T2={t2_ms:.1f}ms")
 
-    payload["calibration"] = {
-        "t1_ms": t1_ms, "t2_ms": t2_ms,
-        "hit_mean_ms": calib.get("hit_mean_ms"),
-        "miss_mean_ms": calib.get("miss_mean_ms"),
-    }
-    _incremental_save(out_path, payload)
+        payload["calibration"] = {
+            "t1_ms": t1_ms, "t2_ms": t2_ms,
+            "hit_mean_ms": calib.get("hit_mean_ms"),
+            "miss_mean_ms": calib.get("miss_mean_ms"),
+        }
+        _incremental_save(out_path, payload)
 
-    all_results = []
+    # ── Run each ablation condition ───────────────────────────────────────────
+    all_results = list(payload.get("results", []))  # already-done ones, if resuming
     for cond_name, cond_cfg in ABLATION_CONDITIONS.items():
+        if cond_name in done_conditions:
+            print(f"\n[ablation] Skipping {cond_name} (already done)")
+            continue
+        resume_partial = payload.get(f"partial_{cond_name}")
         print(f"\n[ablation] Running {cond_name}: {cond_cfg['description']}")
         result = _run_ablation_condition(
             cond_name, cond_cfg, backend_client, tokenizer, system_prefix,
-            victims, t1_ms, t2_ms, args, payload, out_path, sim_interval_s)
+            victims, t1_ms, t2_ms, args, payload, out_path, sim_interval_s,
+            resume_partial=resume_partial)
         all_results.append(result)
         payload["results"] = all_results
         payload["status"]  = f"{cond_name}_done"

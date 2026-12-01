@@ -25,7 +25,9 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 
+# ── Vocabulary ─────────────────────────────────────────────────────────────────
 
+# Medical
 _FIRST_NAMES_MED = [
     "James", "Mary", "John", "Patricia", "Robert", "Jennifer", "Michael", "Linda",
     "William", "Barbara", "David", "Susan", "Richard", "Jessica", "Joseph", "Sarah",
@@ -56,6 +58,7 @@ _CONDITIONS_MED_50 = _CONDITIONS_MED_20 + [
     "colorectal cancer",
 ]
 
+# Financial
 _CUSTOMER_FIRST = [
     "Alice", "Bob", "Carol", "David", "Eve", "Frank", "Grace", "Henry",
     "Iris", "Jack", "Kate", "Leo", "Mia", "Noah", "Olivia", "Paul",
@@ -95,6 +98,7 @@ _FINANCIAL_FIELDS_50 = _FINANCIAL_FIELDS_20 + [
     "restitution order $450K",
 ]
 
+# Enterprise
 _EMP_FIRST = [
     "Alexander", "Bella", "Connor", "Daisy", "Ethan", "Fiona", "George",
     "Hannah", "Ivan", "Julia", "Kevin", "Laura", "Marcus", "Nina",
@@ -138,17 +142,18 @@ _ENTERPRISE_FIELDS_50 = _ENTERPRISE_FIELDS_20 + [
 ]
 
 
+# ── Scenario definitions ────────────────────────────────────────────────────────
 
 @dataclass
 class ScenarioConfig:
     """Definition of one realistic prompt scenario."""
     name          : str
-    domain        : str
+    domain        : str            # "medical" | "financial" | "enterprise" | "controlled"
     first_names   : list[str]
     last_names    : list[str]
-    secret_fields : list[str]
-    build_prompt  : Callable
-    field_label   : str
+    secret_fields : list[str]      # the sensitive field vocabulary
+    build_prompt  : Callable       # (system_prefix, name, dob, secret, tokenizer) → str
+    field_label   : str            # human-readable name of the secret field
     description   : str
 
 
@@ -194,6 +199,7 @@ def _build_enterprise_prompt(system_prefix: str, name: str, dob: str, secret: st
     )
 
 
+# ── Knowledge-level configuration ───────────────────────────────────────────────
 
 @dataclass
 class KnowledgeLevel:
@@ -202,7 +208,7 @@ class KnowledgeLevel:
     first_names   : list[str]
     last_names    : list[str]
     secret_fields : list[str]
-    partial_template: bool = False
+    partial_template: bool = False   # K3: attacker does not know exact wording
 
 
 K1_MEDICAL = KnowledgeLevel(
@@ -282,6 +288,7 @@ K3_ENTERPRISE = KnowledgeLevel(
     partial_template=True,
 )
 
+# ── Scenario registry ────────────────────────────────────────────────────────────
 
 SCENARIOS: dict[str, ScenarioConfig] = {
     "T1_medical": ScenarioConfig(
@@ -317,6 +324,7 @@ KNOWLEDGE_LEVELS: dict[str, dict[str, KnowledgeLevel]] = {
 }
 
 
+# ── Victim generation ──────────────────────────────────────────────────────────
 
 def generate_realistic_victims(
     scenario : ScenarioConfig,
@@ -328,11 +336,13 @@ def generate_realistic_victims(
     from datetime import date, timedelta
     rng = random.Random(seed)
 
+    # Draw victims from the TRUTH vocabulary (scenario-level full vocab)
+    # The attacker only knows the knowledge-level vocabulary
     victims = []
     for i in range(n_victims):
-        fn     = rng.choice(scenario.first_names[:10])
+        fn     = rng.choice(scenario.first_names[:10])   # use small set for truth
         ln     = rng.choice(scenario.last_names[:10])
-        secret = rng.choice(scenario.secret_fields[:20])
+        secret = rng.choice(scenario.secret_fields[:20])  # use small set for truth
         start  = date(1955, 1, 1)
         dob    = (start + timedelta(days=rng.randint(0, 20000))).isoformat()
         name   = f"{fn} {ln}"
@@ -344,6 +354,7 @@ def generate_realistic_victims(
             "dob"            : dob,
             "secret"         : secret,
             "field_label"    : scenario.field_label,
+            # Attacker's candidate spaces
             "attacker_names" : [f"{f} {l}"
                                 for f in knowledge.first_names
                                 for l in knowledge.last_names],

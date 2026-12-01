@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from kv_attack.probe_detector import ProbeDetector, SuspicionLevel
+from kv_attack.probe_detector import ProbeDetector, SuspicionLevel  # noqa: E402
 
 QUESTIONS = [
     "How do I reset my router password", "Write a haiku about autumn",
@@ -49,6 +49,7 @@ def wilson(k, n, z=1.96):
     return max(0.0, c-m), min(1.0, c+m)
 
 
+# Each scenario: (prompt_fn(rng, i), interval_fn(rng), p_hit)
 SCENARIOS = {
     "benign_diverse_chat": {
         "label": "BENIGN", "p_hit": 0.6,

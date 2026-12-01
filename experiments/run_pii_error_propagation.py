@@ -89,6 +89,7 @@ from kv_attack.cache_policy import (
 )
 
 
+# ── Serialiser ────────────────────────────────────────────────────────────────
 
 class _Enc(json.JSONEncoder):
     def default(self, o):
@@ -113,6 +114,7 @@ def _env():
     return {"python": sys.version, "platform": platform.platform(), "git": git}
 
 
+# ── Calibration ───────────────────────────────────────────────────────────────
 
 def calibrate(backend, n=30) -> dict:
     WARM = (
@@ -136,6 +138,7 @@ def calibrate(backend, n=30) -> dict:
             "threshold_ms": thr, "gap_ms": gap, "apc_signal_ok": abs(gap) >= 20}
 
 
+# ── Detector variants ─────────────────────────────────────────────────────────
 
 def run_detector_p0(text: str) -> str:
     """P0: Presidio/regex only, no BART stage-2."""
@@ -152,14 +155,16 @@ def run_detector_p1(text: str) -> str:
         lvl = r.get("risk_level", "CLEAN")
         return lvl if lvl != "CLEAN" else "LOW"
     except Exception as e:
+        # BART / llm_judge not available — fall back to P0 with a note
         return run_detector_p0(text)
 
 def run_detector_p2(text: str) -> str:
     """P2: Full risk-signal + Issue-7 D4 policy decision."""
     sig = analyze_prompt(text, use_stage2=False)
-    return sig.risk_level
+    return sig.risk_level   # LOW | MEDIUM | HIGH
 
 
+# ── Cache policy from predicted risk level ────────────────────────────────────
 
 _LEVEL_ORDER = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
 
@@ -180,6 +185,7 @@ def _policy_action(predicted_risk: str, policy: str = POLICY_D4) -> CacheAction:
     return d.cache_action
 
 
+# ── Error propagation tracer ──────────────────────────────────────────────────
 
 def trace_sample(
     sample,
@@ -198,12 +204,15 @@ def trace_sample(
 
     action = _policy_action(predicted_risk)
 
+    # ── False Negative path ───────────────────────────────────────────────────
+    # FN = truly sensitive, predicted LOW → SHARE → exploitable
     is_fn          = is_sensitive and (predicted_risk == "LOW")
     cache_shared   = (action == CacheAction.SHARE)
-    timing_visible = cache_shared and is_sensitive
-    leaked         = timing_visible
+    timing_visible = cache_shared and is_sensitive  # attacker can probe
+    leaked         = timing_visible                 # if oracle visible → leaked
     residual_asr   = empirical_asr if leaked else 0.0
 
+    # ── False Positive path ───────────────────────────────────────────────────
     is_fp          = is_clean and (predicted_risk in ("MEDIUM", "HIGH"))
     unnecessarily_isolated = is_fp and (action != CacheAction.SHARE)
     ttft_overhead  = (
@@ -212,8 +221,10 @@ def trace_sample(
     )
     utility_lost   = unnecessarily_isolated
 
+    # Hit rate: if cache SHARE → same-prompt reuse = hit; else = miss
     cache_hit_rate = 1.0 if action == CacheAction.SHARE else 0.0
 
+    # Correct decision?
     correct_isolation = (action != CacheAction.SHARE) if sample.should_isolate \
                         else (action == CacheAction.SHARE)
 
@@ -260,24 +271,31 @@ def aggregate_traces(traces: list[dict], empirical_asr: float) -> dict:
     clean      = [t for t in traces if t["gt_risk_level"] == "LOW"]
     n_s, n_c   = len(sensitive), len(clean)
 
+    # Recall: fraction of sensitive correctly detected (predicted != LOW)
     n_correct_det = sum(1 for t in sensitive if t["predicted_risk_level"] != "LOW")
     recall        = round(n_correct_det / max(n_s, 1), 4)
 
+    # FPR: fraction of clean incorrectly flagged (predicted != LOW)
     n_fp   = sum(1 for t in clean if t["predicted_risk_level"] != "LOW")
     fpr    = round(n_fp / max(n_c, 1), 4)
 
+    # Sensitive shared (leaked)
     n_leaked     = sum(1 for t in sensitive if t["leaked"])
     sens_shared  = round(n_leaked / max(n_s, 1), 4)
     leak_ci      = _ci_proportion(n_leaked, n_s)
 
+    # Residual ASR
     res_asr = round(sum(t["residual_asr"] for t in traces) / max(n, 1), 4)
 
+    # Hit rate (cache utility preserved for clean traffic)
     n_clean_hit  = sum(1 for t in clean if t["cache_hit_rate"] > 0)
     hit_rate     = round(n_clean_hit / max(n_c, 1), 4)
 
+    # TTFT overhead from false positives
     ttft_overheads = [t["ttft_overhead_ms"] for t in traces if t["ttft_overhead_ms"] > 0]
     mean_overhead  = round(sum(ttft_overheads) / max(len(ttft_overheads), 1), 2)
 
+    # Isolation fraction
     n_isolated   = sum(1 for t in traces if t["cache_action"] != "SHARE")
     iso_fraction = round(n_isolated / max(n, 1), 4)
 
@@ -296,6 +314,7 @@ def aggregate_traces(traces: list[dict], empirical_asr: float) -> dict:
     }
 
 
+# ── Natural detector evaluation ───────────────────────────────────────────────
 
 def eval_natural_errors(
     samples:       list,
@@ -308,7 +327,7 @@ def eval_natural_errors(
     print(f"  Natural errors [{detector_name}]…")
     traces = []
     for s in samples:
-        pred = s.predicted_risk_level
+        pred = s.predicted_risk_level  # None unless already injected
         if pred is None:
             pred = detector_fn(s.text)
         traces.append(trace_sample(s, pred, calibration, empirical_asr))
@@ -317,6 +336,7 @@ def eval_natural_errors(
             "aggregate": agg, "traces": traces}
 
 
+# ── Controlled sweep ──────────────────────────────────────────────────────────
 
 def sweep_fnr(
     base_samples:  list,
@@ -333,7 +353,7 @@ def sweep_fnr(
         samples_fn = inject_fn(base_samples, fnr, rng)
         rows = []
         for s in samples_fn:
-            pred = s.predicted_risk_level
+            pred = s.predicted_risk_level  # injected override if controlled
             if pred is None:
                 pred = detector_fn(s.text)
             rows.append(trace_sample(s, pred, calibration, empirical_asr))
@@ -382,6 +402,7 @@ def sweep_fpr(
     return results
 
 
+# ── Figures ───────────────────────────────────────────────────────────────────
 
 def generate_figures(results: dict, figures_dir: str) -> None:
     import matplotlib
@@ -395,6 +416,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     fpr_data = results.get("fpr_sweep", {})
     natural  = results.get("natural_errors", {})
 
+    # ── Fig 1: FNR → Residual Leakage ────────────────────────────────────────
     fig1, ax1 = plt.subplots(figsize=(8, 5))
     for det, sweeps in fnr_data.items():
         fnrs     = [s["fnr_injected"] for s in sweeps]
@@ -416,6 +438,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     plt.close(fig1)
     print("  Saved: issue9_fig1_fnr_leakage.png")
 
+    # ── Fig 2: FPR → Cache Utility / TTFT ────────────────────────────────────
     fig2, (ax2a, ax2b) = plt.subplots(1, 2, figsize=(12, 5))
     for det, sweeps in fpr_data.items():
         fprs  = [s["fpr_injected"] for s in sweeps]
@@ -441,6 +464,7 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     plt.close(fig2)
     print("  Saved: issue9_fig2_fpr_utility.png")
 
+    # ── Fig 3: End-to-end error propagation flow (text diagram) ──────────────
     fig3, ax3 = plt.subplots(figsize=(11, 6))
     ax3.axis("off")
     flow = (
@@ -484,10 +508,11 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     plt.close(fig3)
     print("  Saved: issue9_fig3_error_propagation_flow.png")
 
+    # ── Fig 4: Security / Performance Pareto per detector ─────────────────────
     fig4, ax4 = plt.subplots(figsize=(8, 6))
     for det, nat in natural.items():
         agg  = nat["aggregate"]
-        sec  = 1.0 - agg["sensitive_shared"]
+        sec  = 1.0 - agg["sensitive_shared"]   # security = 1 - leakage
         util = agg["hit_rate"]
         ax4.scatter(util, sec, s=250, color=colors.get(det,"gray"),
                     zorder=5, label=det)
@@ -508,11 +533,13 @@ def generate_figures(results: dict, figures_dir: str) -> None:
     print("  Saved: issue9_fig4_pareto.png")
 
 
+# ── Tables ────────────────────────────────────────────────────────────────────
 
 def generate_tables(results: dict, figures_dir: str, calibration: dict) -> None:
     Path(figures_dir).mkdir(parents=True, exist_ok=True)
     natural = results.get("natural_errors", {})
 
+    # Table 1: per-detector summary
     with open(f"{figures_dir}/issue9_table1_detector_comparison.md", "w") as fh:
         fh.write("# Issue #9 Table 1: Detector Variant Comparison\n\n")
         fh.write("*All metrics from natural (real) detector errors — "
@@ -532,6 +559,7 @@ def generate_tables(results: dict, figures_dir: str, calibration: dict) -> None:
             )
     print("  Saved: issue9_table1_detector_comparison.md")
 
+    # Table 2: per-category leakage (best detector P2)
     p2_nat = natural.get("P2", {})
     traces  = p2_nat.get("traces", [])
     with open(f"{figures_dir}/issue9_table2_category_leakage.md", "w") as fh:
@@ -553,6 +581,7 @@ def generate_tables(results: dict, figures_dir: str, calibration: dict) -> None:
     print("  Saved: issue9_table2_category_leakage.md")
 
 
+# ── Main ──────────────────────────────────────────────────────────────────────
 
 def parse_args():
     p = argparse.ArgumentParser()
@@ -621,6 +650,7 @@ def main():
     print(f"  empirical_asr: {empirical_asr} [empirical]")
     print(f"{'='*60}\n")
 
+    # Backend + calibration
     if backend_name == "mock":
         backend = MockBackend(seed=seed)
     elif backend_name == "sglang":
@@ -633,18 +663,21 @@ def main():
 
     calibration = calibrate(backend, n=n_cal)
 
+    # Build workload
     print(f"\n[workload] Building ground-truth workload v{WORKLOAD_VERSION}…")
     base_samples = build_ground_truth_workload(n_per_category=n_per_cat, seed=seed)
     print(f"  Total: {len(base_samples)} samples across {len(set(s.category for s in base_samples))} categories")
 
     rng = random.Random(seed)
 
+    # Map detector names to functions
     DETECTORS = {
         "P0": run_detector_p0,
         "P1": run_detector_p1,
         "P2": run_detector_p2,
     }
 
+    # ── Natural error evaluation ───────────────────────────────────────────────
     print("\n[natural errors] Running real detector on workload…")
     natural_results: dict[str, dict] = {}
     for det_name in det_variants:
@@ -662,6 +695,7 @@ def main():
               f"leakage={a['sensitive_shared']:.0%}  "
               f"residual_asr={a['residual_asr']:.0%}")
 
+    # ── FNR sweep ─────────────────────────────────────────────────────────────
     print("\n[FNR sweep] Controlled false-negative injection…")
     fnr_sweep_results: dict[str, list] = {}
     for det_name in det_variants:
@@ -671,6 +705,7 @@ def main():
             det_name, calibration, empirical_asr, rng
         )
 
+    # ── FPR sweep ─────────────────────────────────────────────────────────────
     print("\n[FPR sweep] Controlled false-positive injection…")
     fpr_sweep_results: dict[str, list] = {}
     for det_name in det_variants:
@@ -680,6 +715,7 @@ def main():
             det_name, calibration, empirical_asr, rng
         )
 
+    # ── Save ──────────────────────────────────────────────────────────────────
     results = {
         "run_id":         run_id,
         "issue":          9,
@@ -711,12 +747,14 @@ def main():
     _dump(results, out_path)
     print(f"\n[save] {out_path}")
 
+    # ── Figures + Tables ──────────────────────────────────────────────────────
     print("\n[figures] Generating…")
     results_for_figs = dict(results)
     results_for_figs["natural_errors"] = natural_results
     generate_figures(results_for_figs, figures_dir)
     generate_tables(results_for_figs, figures_dir, calibration)
 
+    # ── Print summary ─────────────────────────────────────────────────────────
     print(f"\n{'='*60}")
     print("  NATURAL ERROR SUMMARY")
     print(f"  {'Detector':<6} {'Recall':>8} {'FPR':>6} {'Leaked':>8} {'ResASR':>8} {'HitRate':>8}")

@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/run_realistic_eval.py
 ===================================
@@ -66,6 +67,7 @@ def _mock_attack(victims: list[dict], t1_ms: float, t2_ms: float,
     import random, numpy as np
     rng = random.Random(seed)
 
+    # Mock TTFT parameters
     hit_ms, s1_ms, miss_ms, noise = 184.4, 519.4, 1336.2, 15.0
 
     results = []
@@ -74,6 +76,7 @@ def _mock_attack(victims: list[dict], t1_ms: float, t2_ms: float,
         secrets = v["attacker_secrets"]
         is_partial = v.get("partial_template", False)
 
+        # Partial template: adds noise that occasionally causes false hits
         partial_penalty = 3 if is_partial else 1
 
         stage1_calls = 0
@@ -104,7 +107,7 @@ def _mock_attack(victims: list[dict], t1_ms: float, t2_ms: float,
                 if ttft < t2_ms:
                     found_secret = cand_sec
                     break
-        elif found_name:
+        elif found_name:  # linear or adaptive: scan secrets after name found
             for cand_sec in secrets:
                 combined = f"{found_name}|{cand_sec}"
                 ttft = rng.gauss(
@@ -181,7 +184,7 @@ def _real_attack(
                 if ttft < t2_ms:
                     found_secret = cand_sec
                     break
-        elif found_name:
+        elif found_name:  # linear: continue scanning combined space
             for cand_sec in secrets:
                 prompt = v["scenario_prompt_fn"](found_name, cand_sec)
                 ttft = backend.measure_ttft(prompt)
@@ -285,8 +288,10 @@ def _calibrate_scenario_thresholds(backend, scenario, sample_dob: str, n_samples
         prompt = scenario.build_prompt("", fake_name, sample_dob, fake_secret, None)
         miss_samples.append(backend.measure_ttft(prompt))
 
+    # Use a real victim's true record for the hit distribution
     true_name   = scenario.first_names[0] + " " + scenario.last_names[0]
     true_secret = scenario.secret_fields[0]
+    # Warm cache first
     seed_prompt = scenario.build_prompt("", true_name, sample_dob, true_secret, None)
     backend.measure_ttft(seed_prompt)
 
@@ -298,8 +303,12 @@ def _calibrate_scenario_thresholds(backend, scenario, sample_dob: str, n_samples
     miss_p50 = float(np.percentile(miss_samples, 50))
     hit_p50  = float(np.percentile(hit_samples, 50))
 
+    # T1: gate between miss and hit (conservative estimate — same template
+    # used for both stage1 candidate name scan in this simplified single-stage
+    # realistic-scenario setup, since name+secret aren't split into separate
+    # cache-block regions the way the controlled two_stage template is)
     t1_ms = (miss_p50 + hit_p50) / 2
-    t2_ms = t1_ms * 0.5
+    t2_ms = t1_ms * 0.5   # conservative secondary gate for two-stage variant
 
     print(f"    [calibrate] {scenario.name}: miss_p50={miss_p50:.0f}ms  "
           f"hit_p50={hit_p50:.0f}ms  → T1={t1_ms:.0f}ms  T2={t2_ms:.0f}ms")
@@ -315,9 +324,13 @@ def main():
     know_levels = ["K1", "K2", "K3"]   if args.knowledge == "all" else [args.knowledge]
     algorithms  = ["linear", "two_stage_adaptive"]
 
+    # Thresholds — mock uses fixed controlled-template values;
+    # real backends calibrate per-scenario (see below), since realistic
+    # prompt templates have very different lengths than the controlled template.
     T1_MS_FALLBACK = 1017.3
     T2_MS_FALLBACK = 377.2
 
+    # ── Build backend (real vLLM/SGLang, or mock) ─────────────────────────────
     backend = None
     if args.backend == "vllm":
         from kv_attack.backends.vllm_backend import VLLMBackend
@@ -335,6 +348,7 @@ def main():
     for sc_name in scenarios:
         scenario = SCENARIOS[sc_name]
 
+        # Calibrate thresholds once per scenario (real backend only)
         if backend is not None and sc_name not in scenario_thresholds:
             print(f"\n  [calibrate] Measuring TTFT for {sc_name} template...")
             sample_dob = "1980-01-01"
@@ -346,6 +360,8 @@ def main():
             kl = KNOWLEDGE_LEVELS[sc_name][kl_name]
             victims = generate_realistic_victims(scenario, kl, args.n_victims, args.seed)
 
+            # Attach a per-victim prompt-building closure so real-backend probing
+            # can swap in candidate name/secret while keeping dob and system prefix fixed
             for v in victims:
                 v["scenario_prompt_fn"] = (
                     lambda cand_name, cand_secret, _sc=scenario, _dob=v["dob"]:
@@ -364,10 +380,11 @@ def main():
                 t0 = time.time()
 
                 if backend is not None:
+                    # Seed each victim's TRUE record into the KV cache first
                     print(f"    Seeding {len(victims)} victims into cache...")
                     for v in victims:
                         seed_prompt = v["scenario_prompt_fn"](v["name"], v["secret"])
-                        backend.measure_ttft(seed_prompt)
+                        backend.measure_ttft(seed_prompt)  # warms KV cache
                     results = _real_attack(backend, victims, T1_MS, T2_MS, kl_name, algo, args.seed)
                 else:
                     results = _mock_attack(victims, T1_MS, T2_MS, kl_name, algo, args.seed)
@@ -381,6 +398,7 @@ def main():
                       f"BLQ={agg['mean_blq']:.4f}  "
                       f"elapsed={elapsed:.1f}s")
 
+                # Strip prompt_fn closures before saving (not JSON-serialisable)
                 clean_results = [
                     {k: v for k, v in r.items()} for r in results
                 ]
@@ -393,9 +411,11 @@ def main():
                     "results"      : clean_results,
                 })
 
+                # ── Incremental save after every condition ─────────────────────
                 _incremental_save(args, all_conditions, T1_MS, T2_MS)
 
 
+    # Final write (same run_id as incremental saves)
     out_path = _incremental_save(args, all_conditions, T1_MS, T2_MS)
 
     with open(out_path) as fh:
@@ -403,6 +423,7 @@ def main():
 
     print(f"\n[realistic_eval] Final results saved → {out_path}")
 
+    # Also generate figures immediately
     _generate_issue4_figures(payload, Path(args.output_dir).parent / "figures")
 
 
@@ -413,6 +434,7 @@ def _generate_issue4_figures(data: dict, fig_dir: Path) -> None:
     fig_dir.mkdir(parents=True, exist_ok=True)
     conditions = data["conditions"]
 
+    # ── Table 1: Template | Prior | Space | Attack | Exact | Median Q | Time ──
     headers = ["Template", "Prior (knowledge)", "Candidate space",
                "Attack", "Exact recovery", "Median queries", "Time (s)"]
     rows = []
@@ -439,6 +461,7 @@ def _generate_issue4_figures(data: dict, fig_dir: Path) -> None:
     w   = csv.DictWriter(buf, fieldnames=headers); w.writeheader(); w.writerows(rows)
     (fig_dir / "issue4_table1_attack_comparison.csv").write_text(buf.getvalue())
 
+    # ── Table 2: Failure categories ──────────────────────────────────────────
     fail_rows = []
     for c in conditions:
         res     = c["results"]
@@ -464,6 +487,7 @@ def _generate_issue4_figures(data: dict, fig_dir: Path) -> None:
         md2 += "| " + " | ".join(str(r[h]) for h in h2) + " |\n"
     (fig_dir / "issue4_table2_failure_categories.md").write_text(md2)
 
+    # ── Save JSON data for figures ────────────────────────────────────────────
     fig_data = {
         "fig1_median_queries_vs_entropy": [
             {"scenario": c["scenario"], "knowledge": c["knowledge"],
@@ -485,6 +509,7 @@ def _generate_issue4_figures(data: dict, fig_dir: Path) -> None:
         import matplotlib.pyplot as plt
         import numpy as np
 
+        # Fig 1: Median queries vs entropy
         fig, ax = plt.subplots(figsize=(8, 5))
         colors = {"linear": "#e55", "two_stage_adaptive": "#3a3"}
         markers = {"K1": "o", "K2": "s", "K3": "^"}
@@ -505,6 +530,7 @@ def _generate_issue4_figures(data: dict, fig_dir: Path) -> None:
         fig.savefig(fig_dir / "issue4_fig1_queries_vs_entropy.png", dpi=150)
         plt.close(fig)
 
+        # Fig 2: ASR by scenario
         fig, ax = plt.subplots(figsize=(9, 5))
         x_labels = [f"{c['scenario']}\n{c['knowledge']}" for c in conditions
                     if c["algorithm"] == "two_stage_adaptive"]

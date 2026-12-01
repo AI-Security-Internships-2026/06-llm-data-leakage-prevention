@@ -17,7 +17,11 @@ n_benign_bursty:     30    # bursty but legitimate traffic
 # Attack workloads
 n_linear_enum:       60    # linear enumeration (full name scan)
 n_two_stage:         40    # two-stage adaptive (names then conditions)
-n_low_rate:          40    # slow attacker (1 probe per 2 seconds simulated)
+n_low_rate:          40    # slow attacker (1 probe per 20 seconds = 3 rpm,
+                            # below the detector's 5rpm baseline. Fixed
+                            # 2026-10-21 — was "1 probe per 2 seconds" (30rpm),
+                            # above the detector's own 15rpm alert threshold,
+                            # so it wasn't actually testing a low rate.
 
 # ── Detector thresholds ───────────────────────────────────────────────────────
 threshold_med:  0.40

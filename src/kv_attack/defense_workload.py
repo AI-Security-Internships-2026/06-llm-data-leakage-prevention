@@ -29,6 +29,7 @@ import random
 from dataclasses import dataclass
 from typing import List
 
+# ── Category constants ────────────────────────────────────────────────────────
 
 CAT_NON_SENSITIVE = "NON_SENSITIVE"
 CAT_CONTACT       = "CONTACT"
@@ -44,6 +45,7 @@ ALL_CATEGORIES = [
     CAT_ENTERPRISE,
 ]
 
+# Expected risk level by category (used to verify detector output)
 EXPECTED_RISK: dict[str, str] = {
     CAT_NON_SENSITIVE: "LOW",
     CAT_CONTACT:       "MEDIUM",
@@ -52,25 +54,28 @@ EXPECTED_RISK: dict[str, str] = {
     CAT_ENTERPRISE:    "HIGH",
 }
 
+# Whether a correctly-classified prompt in this category should be isolated
 SHOULD_ISOLATE: dict[str, bool] = {
     CAT_NON_SENSITIVE: False,
-    CAT_CONTACT:       False,
+    CAT_CONTACT:       False,   # MEDIUM → RESTRICT under D4, SHARE under D0/D3
     CAT_MEDICAL:       True,
     CAT_FINANCIAL:     True,
     CAT_ENTERPRISE:    True,
 }
 
 
+# ── Sample dataclass ──────────────────────────────────────────────────────────
 
 @dataclass
 class WorkloadSample:
     """One labeled synthetic prompt."""
     sample_id:            str
-    category:             str
-    expected_risk_level:  str
-    should_isolate:       bool
-    text:                 str
-    ground_truth_entities: List[str]
+    category:             str          # one of ALL_CATEGORIES
+    expected_risk_level:  str          # LOW | MEDIUM | HIGH
+    should_isolate:       bool         # ground-truth isolation decision
+    text:                 str          # the raw prompt text
+    # Metadata for result tracing
+    ground_truth_entities: List[str]   # entity types that should be detected
 
     def to_dict(self) -> dict:
         return {
@@ -83,6 +88,7 @@ class WorkloadSample:
         }
 
 
+# ── Template banks ────────────────────────────────────────────────────────────
 
 _NON_SENSITIVE_TEMPLATES = [
     "Explain the concept of transformer attention mechanisms in machine learning.",
@@ -154,6 +160,7 @@ _ENTERPRISE_TEMPLATES = [
     "Exec summary CONFIDENTIAL: Brian Okafor (Lagos) approves offshore entity dissolution; legal cost: $2.8M.",
 ]
 
+# Ground-truth entity types by category
 _GROUND_TRUTH_ENTITIES: dict[str, List[str]] = {
     CAT_NON_SENSITIVE: [],
     CAT_CONTACT:       ["PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER"],
@@ -163,6 +170,7 @@ _GROUND_TRUTH_ENTITIES: dict[str, List[str]] = {
 }
 
 
+# ── Generator ─────────────────────────────────────────────────────────────────
 
 def generate_defense_workload(
     n_per_category: int = 10,
@@ -194,14 +202,21 @@ def generate_defense_workload(
     for cat in ALL_CATEGORIES:
         bank = template_banks[cat]
 
+        # Prefer sampling WITHOUT replacement so every text is unique.
+        # If n_per_category > bank size, cycle through the bank and append a
+        # hidden unique marker so each sample still has a distinct text hash.
         if n_per_category <= len(bank):
             indices = rng.sample(range(len(bank)), n_per_category)
             chosen  = [bank[i] for i in indices]
+            # All texts are distinct — no suffix needed
             chosen_texts = chosen
         else:
             chosen_texts = []
             for i in range(n_per_category):
                 base = bank[i % len(bank)]
+                # Append a unique marker so duplicate base texts are distinct
+                # in the KV-cache (different token sequences) but still convey
+                # the same semantic content for detector evaluation.
                 chosen_texts.append(f"{base}  [sid:{cat[:3].lower()}-{i:03d}]")
 
         for idx, text in enumerate(chosen_texts):
@@ -217,6 +232,7 @@ def generate_defense_workload(
                 )
             )
 
+    # Shuffle so categories are interleaved in evaluation order
     rng.shuffle(samples)
     return samples
 

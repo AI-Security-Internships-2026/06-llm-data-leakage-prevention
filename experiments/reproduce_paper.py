@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """
 experiments/reproduce_paper.py  --  Issue #10 single reproduction command
 
@@ -27,14 +28,14 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import numpy as np
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "experiments"))
 
-from analysis import metrics as M
+from analysis import metrics as M  # noqa: E402
 
 CORE = ["D0_no_defense", "D1_full_isolation", "D2_tenant_salt", "D3_binary_pii",
         "D4_risk_adaptive", "D5_risk_behavior"]
@@ -47,6 +48,7 @@ COL = {"D0": "#d62728", "D1": "#7f7f7f", "D2": "#8c564b", "D3": "#ff7f0e", "D4":
        "AB1": "#2ca02c", "FULL": "#1f77b4"}
 
 
+# ───────────────────────────── helpers ───────────────────────────────────────
 class Ctx:
     def __init__(self, runs, out, simulated):
         self.runs, self.out, self.sim = runs, out, simulated
@@ -117,6 +119,7 @@ def yerr(cells):
     return a, [lo, hi]
 
 
+# ───────────────────────────── figures ───────────────────────────────────────
 def fig1(c):
     fig, ax = plt.subplots(figsize=(11, 4.6))
     ax.axis("off")
@@ -293,7 +296,7 @@ def fig7(c):
                     yerr=[[max(0, p["asr"] - p["ci"][0])], [max(0, p["ci"][1] - p["asr"])]],
                     fmt="o", ms=9, color=COL[SHORT[p["d"]]], capsize=3)
         ax.annotate(SHORT[p["d"]], (p["ovh"], p["asr"]), xytext=(6, 6), textcoords="offset points")
-    dom = lambda q, p: q["ovh"] <= p["ovh"] and q["asr"] <= p["asr"] and (q["ovh"] < p["ovh"] or q["asr"] < p["asr"])
+    dom = lambda q, p: q["ovh"] <= p["ovh"] and q["asr"] <= p["asr"] and (q["ovh"] < p["ovh"] or q["asr"] < p["asr"])  # noqa: E731
     front = sorted([p for p in pts if not any(dom(q, p) for q in pts if q is not p)], key=lambda p: p["ovh"])
     ax.step([p["ovh"] for p in front], [p["asr"] for p in front], where="post", color="k", lw=1, alpha=.5)
     ax.set_xlabel("benign TTFT p50 overhead vs D0 (%)  [measured]")
@@ -322,6 +325,7 @@ def fig8(c):
     save_fig(c, fig, "fig8_ablation")
 
 
+# ───────────────────────────── tables ────────────────────────────────────────
 def table1(c):
     from kv_attack import BLOCK_SIZE, FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS
     nn, nc = len(FIRST_NAMES) * len(LAST_NAMES), len(MEDICAL_CONDITIONS)
@@ -437,6 +441,7 @@ def table6(c):
                     "confidence gate; AB3 uses the behaviour detector only.")
 
 
+# ───────────────────────────── acceptance ────────────────────────────────────
 def acceptance(c: Ctx, figs_ok: bool):
     cfg, m, mf = c.cfg, c.m, c.primary["manifest"]
     prof = mf["profile_values"]
@@ -478,6 +483,7 @@ def acceptance(c: Ctx, figs_ok: bool):
     return all(b == "PASS" for _, b, _ in checks)
 
 
+# ───────────────────────────── main ──────────────────────────────────────────
 def find_real_runs(root: Path):
     best = {}
     for p in sorted(root.glob("*/manifest.json")):
@@ -516,7 +522,7 @@ def main():
     prefixes = ("fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "fig7", "fig8", "table_I_", "table_II_",
                 "table_III_", "table_IV_", "table_V_", "table_VI_")
     figs_ok = all(any(x.startswith(p) for x in c.made) for p in prefixes)
-    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None
+    sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None  # noqa: E731
     prov = {"runs": [{"dir": str(d), "manifest_sha256": sha(d / "manifest.json"), "trials_sha256": sha(d / "trials.jsonl"),
                       "oracle_sha256": sha(d / "oracle.jsonl"), "perf_sha256": sha(d / "perf.jsonl")} for d in dirs],
             "simulated": sim, "command": " ".join(sys.argv),
