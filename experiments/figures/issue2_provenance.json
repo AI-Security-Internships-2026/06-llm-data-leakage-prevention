@@ -1,0 +1,86 @@
+{
+  "generated_by": "experiments/generate_figures.py",
+  "inputs": {
+    "experiments/results/kv_week13_final_rerun.json": "63b0e63865b236eb6e44ccac2286ad70166c91015a66d51a52744c02a777fc5e",
+    "experiments/results/kv_week13_final_rerun.json.raw_probes.jsonl": "ba6298024e5197bb90493636b452b9dcf24d17212f39ac115afdd3392ea850ae",
+    "experiments/results/kv_week13_final.json": "dbc1a7eb65a296c7e54d9f1a6ef3effbf204b39d3c25c464653678781aeb4277",
+    "experiments/results/final/vllm-20261118-183558-892f4bdf/trials.jsonl": "c7b272aab32860619f50f1f0c2ea68780f9fdeb99ce65e0fde0ff2ef64b7bd8d",
+    "experiments/results/final/vllm-20261118-183558-892f4bdf/manifest.json": "3991286f91048a2a6c78647b1e1d735901c503d74d1aa48c3466bdcc8c176e81"
+  },
+  "attack_constants": {
+    "RESEED_EVERY": 4,
+    "N_REPEATS_FAST": 1,
+    "N_REPEATS_CONFIRM": 3
+  },
+  "raw_to_summary_check": {
+    "victims": 50,
+    "mismatches": [],
+    "fields": [
+      "stage1_api_calls",
+      "stage2_api_calls",
+      "total_api_calls",
+      "exact_match"
+    ]
+  },
+  "oracle_from_raw": {
+    "Stage-1 name gate: partial hit vs miss": {
+      "n_pos": 50,
+      "n_neg": 2477,
+      "roc_auc": 0.9863706096083973,
+      "tpr_at_1pct_fpr": 0.98,
+      "tpr_at_5pct_fpr": 0.98,
+      "pos_ttft_ms": {
+        "p50": 239.08999999999997,
+        "p95": 251.25005,
+        "p99": 498.26919999999944
+      },
+      "neg_ttft_ms": {
+        "p50": 624.008,
+        "p95": 630.8856,
+        "p99": 748.22772
+      },
+      "median_gap_ms": 384.91800000000006
+    },
+    "Stage-2 condition gate: full hit vs partial hit": {
+      "n_pos": 49,
+      "n_neg": 511,
+      "roc_auc": 1.0,
+      "tpr_at_1pct_fpr": 1.0,
+      "tpr_at_5pct_fpr": 1.0,
+      "pos_ttft_ms": {
+        "p50": 87.697,
+        "p95": 91.1172,
+        "p99": 91.45704
+      },
+      "neg_ttft_ms": {
+        "p50": 243.678,
+        "p95": 248.972,
+        "p99": 251.3363
+      },
+      "median_gap_ms": 155.981
+    },
+    "Full hit vs miss": {
+      "n_pos": 49,
+      "n_neg": 2497,
+      "roc_auc": 1.0,
+      "tpr_at_1pct_fpr": 1.0,
+      "tpr_at_5pct_fpr": 1.0,
+      "pos_ttft_ms": {
+        "p50": 87.697,
+        "p95": 91.1172,
+        "p99": 91.45704
+      },
+      "neg_ttft_ms": {
+        "p50": 623.97,
+        "p95": 630.6913999999999,
+        "p99": 748.2071199999999
+      },
+      "median_gap_ms": 536.273
+    }
+  },
+  "failure_analysis": {
+    "n_fail": 16,
+    "n_false_accept_below_t1": 15
+  },
+  "rerun_reproduction_command": "cd src && python -m kv_attack.week13_harness --backend vllm --n-victims 50 --n-calib 200 --seed 42 --output ../experiments/results/kv_week13_final_rerun.json"
+}

@@ -1,25 +1,59 @@
 {
-  "description": "Recovery success rate with Wilson 95% CI per algorithm",
-  "source_files": [
-    "kv_attack_results_50.json",
-    "kv_week13_final.json"
+  "sources": [
+    "kv_week13_final_rerun.json.raw_probes.jsonl",
+    "kv_week13_final.json",
+    "final/vllm-20261118-183558-892f4bdf/trials.jsonl"
   ],
-  "experiments": [
+  "bars": [
     {
-      "label": "Linear baseline\n(Week 10, n=50)",
+      "label": "Two-stage canonical rerun",
+      "k": 49,
       "n": 50,
-      "k": 50,
-      "sr": 1.0,
-      "ci_lo": 0.9286499658256813,
-      "ci_hi": 1.0
+      "rate": 0.98,
+      "wilson95": [
+        0.8950431352816304,
+        0.9964608319110235
+      ]
     },
     {
-      "label": "Two-stage adaptive\n(Week 13, n=5)",
-      "n": 50,
+      "label": "Two-stage earlier run",
       "k": 34,
-      "sr": 0.68,
-      "ci_lo": 0.5418944286372394,
-      "ci_hi": 0.792419559060006
+      "n": 50,
+      "rate": 0.68,
+      "wilson95": [
+        0.5418944286372394,
+        0.792419559060006
+      ]
+    },
+    {
+      "label": "A2 two-stage same testbed",
+      "k": 18,
+      "n": 18,
+      "rate": 1.0,
+      "wilson95": [
+        0.8241154494176252,
+        1.0
+      ]
+    },
+    {
+      "label": "A1 linear same testbed",
+      "k": 9,
+      "n": 9,
+      "rate": 1.0,
+      "wilson95": [
+        0.7008472464490407,
+        1.0
+      ]
+    },
+    {
+      "label": "A0 exhaustive same testbed",
+      "k": 6,
+      "n": 6,
+      "rate": 1.0,
+      "wilson95": [
+        0.6096569663469354,
+        0.9999999999999999
+      ]
     }
   ]
 }

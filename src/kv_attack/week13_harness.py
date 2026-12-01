@@ -79,6 +79,11 @@ from kv_attack.two_stage_reconstructor import (
 
 HARDWARE = "NVIDIA GB10 (119.7 GB unified memory, Blackwell)"
 
+# Issue #2: record the exact command / git commit / environment in every output.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "experiments" / "analysis"))
+from provenance import run_provenance  # noqa: E402
+_PROVENANCE = run_provenance()
+
 
 # ── Incremental save ──────────────────────────────────────────────────────────
 
@@ -346,6 +351,8 @@ def main() -> None:
     # Serialise
     out_data = {
         "run_id"       : run_id,
+        "provenance"   : {**_PROVENANCE,
+                          "vllm_version": getattr(VLLMBackend, "FRAMEWORK_VER", None)},
         "algorithm"    : "two_stage_adaptive",
         "model"        : args.model_id,
         "hardware"     : HARDWARE,
