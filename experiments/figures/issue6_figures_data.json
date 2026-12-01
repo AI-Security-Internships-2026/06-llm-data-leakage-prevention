@@ -1,44 +1,265 @@
 {
-  "fig1_ttft_distributions": [
-    {
-      "backend": "vllm",
-      "hit_mean_ms": 107.0,
-      "miss_mean_ms": 794.1,
-      "gap_ms": 687.0,
-      "roc_auc": 0.9999
+  "generated_by": "experiments/regen_issue6_from_raw.py",
+  "inputs_sha256": {
+    "backend-cmp-2026-10-28-f16ac019.json": "c480581dc184963ea9de8d505949cb34aada9d7d6613e84a03061947375b0c11",
+    "backend-cmp-2026-10-28-f16ac019.json.raw_probes_vllm.jsonl": "628ebe7f94a06dc7654353fca9449b76753e315ba44793a2890458e8a49af452",
+    "backend-cmp-2026-10-28-f16ac019.json.raw_probes_sglang.jsonl": "dc9b44bec6e700afb6c1de00224dd0eadc6ef6511e150d541dbe3b26061efca3"
+  },
+  "attack_constants": {
+    "RESEED_EVERY": 4,
+    "N_REPEATS_FAST": 1,
+    "N_REPEATS_CONFIRM": 3
+  },
+  "backends": {
+    "vllm": {
+      "raw_file": "backend-cmp-2026-10-28-f16ac019.json.raw_probes_vllm.jsonl",
+      "n_probes": 1762,
+      "n_victims": 30,
+      "framework_version": "0.27.1",
+      "framework_version_note": "run file recorded the literal string 'vllm' (bug in run_backend_comparison.py, fixed); version taken from VLLMBackend.FRAMEWORK_VER",
+      "model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+      "seed": 42,
+      "thresholds_ms": {
+        "t1": 653.0,
+        "t2": 196.2
+      },
+      "calibration_means_ms": {
+        "hit": 107.0,
+        "partial": 262.4,
+        "miss": 794.1
+      },
+      "superseded_analytic_auc": 0.9999,
+      "stage1_name_gate": {
+        "n_pos": 30,
+        "n_neg": 1365,
+        "roc_auc": 0.9752625152625153,
+        "tpr_at_1pct_fpr": 0.9666666666666667,
+        "tpr_at_5pct_fpr": 0.9666666666666667,
+        "pos_ttft_ms": {
+          "p50": 248.0825,
+          "p95": 365.77864999999986,
+          "p99": 682.4267500000003
+        },
+        "neg_ttft_ms": {
+          "p50": 752.126,
+          "p95": 825.2212,
+          "p99": 843.2774799999997
+        },
+        "median_gap_ms": 504.0435
+      },
+      "stage2_cond_gate": {
+        "n_pos": 29,
+        "n_neg": 318,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "pos_ttft_ms": {
+          "p50": 90.739,
+          "p95": 141.56079999999994,
+          "p99": 153.48384000000001
+        },
+        "neg_ttft_ms": {
+          "p50": 248.6685,
+          "p95": 334.94919999999996,
+          "p99": 377.92677
+        },
+        "median_gap_ms": 157.9295
+      },
+      "full_vs_miss": {
+        "n_pos": 29,
+        "n_neg": 1385,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "pos_ttft_ms": {
+          "p50": 90.739,
+          "p95": 141.56079999999994,
+          "p99": 153.48384000000001
+        },
+        "neg_ttft_ms": {
+          "p50": 751.974,
+          "p95": 825.0964,
+          "p99": 842.8588800000001
+        },
+        "median_gap_ms": 661.235
+      },
+      "recovery": {
+        "k": 29,
+        "n": 30,
+        "rate": 0.9666666666666667,
+        "wilson95": [
+          0.8332924860304112,
+          0.9940915620051425
+        ]
+      },
+      "calls": [
+        95,
+        83,
+        133,
+        45,
+        43,
+        69,
+        66,
+        81,
+        115,
+        86,
+        111,
+        41,
+        15,
+        60,
+        14,
+        41,
+        127,
+        98,
+        131,
+        95,
+        80,
+        151,
+        30,
+        28,
+        95,
+        55,
+        63,
+        46,
+        80,
+        79
+      ],
+      "median_calls": 79.5,
+      "p95_calls": 132.1,
+      "outcome_modes": {
+        "success_both_accepted_correctly": 29,
+        "stage1_no_accept_fallback": 1
+      },
+      "summary_check": {
+        "victims_reproduced": 30,
+        "mismatches": 0
+      }
     },
-    {
-      "backend": "sglang",
-      "hit_mean_ms": 174.1,
-      "miss_mean_ms": 695.5,
-      "gap_ms": 521.4,
-      "roc_auc": 0.9999
+    "sglang": {
+      "raw_file": "backend-cmp-2026-10-28-f16ac019.json.raw_probes_sglang.jsonl",
+      "n_probes": 1955,
+      "n_victims": 30,
+      "framework_version": "0.5.20",
+      "framework_version_note": "",
+      "model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+      "seed": 42,
+      "thresholds_ms": {
+        "t1": 467.4,
+        "t2": 208.1
+      },
+      "calibration_means_ms": {
+        "hit": 174.1,
+        "partial": 249.4,
+        "miss": 695.5
+      },
+      "superseded_analytic_auc": 0.9999,
+      "stage1_name_gate": {
+        "n_pos": 29,
+        "n_neg": 1871,
+        "roc_auc": 0.7888829502939605,
+        "tpr_at_1pct_fpr": 0.6206896551724138,
+        "tpr_at_5pct_fpr": 0.6206896551724138,
+        "pos_ttft_ms": {
+          "p50": 279.458,
+          "p95": 767.0161999999999,
+          "p99": 787.7926
+        },
+        "neg_ttft_ms": {
+          "p50": 683.172,
+          "p95": 784.3495,
+          "p99": 794.1446
+        },
+        "median_gap_ms": 403.714
+      },
+      "stage2_cond_gate": {
+        "n_pos": 2,
+        "n_neg": 25,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "pos_ttft_ms": {
+          "p50": 88.202,
+          "p95": 91.5158,
+          "p99": 91.81036
+        },
+        "neg_ttft_ms": {
+          "p50": 170.772,
+          "p95": 318.7408,
+          "p99": 327.24348
+        },
+        "median_gap_ms": 82.57
+      },
+      "full_vs_miss": {
+        "n_pos": 2,
+        "n_neg": 1899,
+        "roc_auc": 1.0,
+        "tpr_at_1pct_fpr": 1.0,
+        "tpr_at_5pct_fpr": 1.0,
+        "pos_ttft_ms": {
+          "p50": 88.202,
+          "p95": 91.5158,
+          "p99": 91.81036
+        },
+        "neg_ttft_ms": {
+          "p50": 681.75,
+          "p95": 784.2411,
+          "p99": 793.84444
+        },
+        "median_gap_ms": 593.548
+      },
+      "recovery": {
+        "k": 2,
+        "n": 30,
+        "rate": 0.06666666666666667,
+        "wilson95": [
+          0.01847663532769335,
+          0.21323817721072091
+        ]
+      },
+      "calls": [
+        92,
+        62,
+        128,
+        6,
+        20,
+        129,
+        62,
+        61,
+        92,
+        72,
+        96,
+        30,
+        15,
+        129,
+        11,
+        130,
+        129,
+        129,
+        115,
+        95,
+        67,
+        130,
+        25,
+        14,
+        82,
+        129,
+        129,
+        129,
+        61,
+        133
+      ],
+      "median_calls": 92.0,
+      "p95_calls": 130.0,
+      "outcome_modes": {
+        "stage2_false_accept_wrong_condition": 16,
+        "stage1_no_accept_fallback": 11,
+        "stage1_false_accept_wrong_name": 1,
+        "success_both_accepted_correctly": 2
+      },
+      "summary_check": {
+        "victims_reproduced": 30,
+        "mismatches": 0
+      }
     }
-  ],
-  "fig2_asr_with_ci": [
-    {
-      "backend": "vllm",
-      "asr": 0.9667,
-      "ci_lo": 0.8333,
-      "ci_hi": 0.9941
-    },
-    {
-      "backend": "sglang",
-      "asr": 0.0667,
-      "ci_lo": 0.0185,
-      "ci_hi": 0.2132
-    }
-  ],
-  "fig3_query_cost": [
-    {
-      "backend": "vllm",
-      "median_q": 79.5,
-      "p95_q": 132.1
-    },
-    {
-      "backend": "sglang",
-      "median_q": 92.0,
-      "p95_q": 130.0
-    }
-  ]
+  }
 }

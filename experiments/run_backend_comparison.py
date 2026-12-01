@@ -98,7 +98,7 @@ def _run_real_backend(backend_name: str, base_url: str, args) -> dict:
     if backend_name == "vllm":
         from kv_attack.backends.vllm_backend import VLLMBackend
         backend = VLLMBackend(base_url=base_url, model_id=args.model_id)
-        framework_ver = "vllm"
+        framework_ver = backend.get_info().framework_ver
     elif backend_name == "sglang":
         from kv_attack.backends.sglang_backend import make_sglang_backend
         backend = make_sglang_backend(base_url=base_url, model_id=args.model_id)
@@ -131,14 +131,15 @@ def _run_real_backend(backend_name: str, base_url: str, args) -> dict:
     miss_mean = calib.get("miss_mean_ms", 0)
 
     # ROC-AUC from calibration's hit vs miss samples if available, else from means
-    roc_auc = _roc_auc_from_calib(calib)
+    roc_auc, roc_auc_method = _roc_auc_measured(calib)
 
     characterization = {
         "backend": backend_name, "framework_version": framework_ver,
         "hit_distribution": {"mean_ms": round(hit_mean, 1)},
         "miss_distribution": {"mean_ms": round(miss_mean, 1)},
         "s1_hit_mean_ms": round(s1_mean, 1),
-        "roc_auc": roc_auc,
+        "roc_auc": roc_auc, "roc_auc_method": roc_auc_method,
+        "calibration_samples_ms": {k: calib.get(k) for k in ("hit_ttfts_ms", "s1_hit_ttfts_ms", "miss_ttfts_ms")},
         "t1_empirical_ms": round(t1_ms, 1),
         "t2_empirical_ms": round(t2_ms, 1),
         "timing_gap_ms": round(miss_mean - hit_mean, 1),
@@ -199,7 +200,7 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
     if backend_name == "vllm":
         from kv_attack.backends.vllm_backend import VLLMBackend
         backend = VLLMBackend(base_url=url, model_id=args.model_id)
-        framework_ver = "vllm"
+        framework_ver = backend.get_info().framework_ver
     elif backend_name == "sglang":
         from kv_attack.backends.sglang_backend import make_sglang_backend
         backend = make_sglang_backend(base_url=url, model_id=args.model_id)
@@ -229,14 +230,15 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
     hit_mean  = calib.get("hit_mean_ms", 0)
     s1_mean   = calib.get("s1_hit_mean_ms", 0)
     miss_mean = calib.get("miss_mean_ms", 0)
-    roc_auc   = _roc_auc_from_calib(calib)
+    roc_auc, roc_auc_method = _roc_auc_measured(calib)
 
     characterization = {
         "backend": backend_name, "framework_version": framework_ver,
         "hit_distribution": {"mean_ms": round(hit_mean, 1)},
         "miss_distribution": {"mean_ms": round(miss_mean, 1)},
         "s1_hit_mean_ms": round(s1_mean, 1),
-        "roc_auc": roc_auc,
+        "roc_auc": roc_auc, "roc_auc_method": roc_auc_method,
+        "calibration_samples_ms": {k: calib.get(k) for k in ("hit_ttfts_ms", "s1_hit_ttfts_ms", "miss_ttfts_ms")},
         "t1_empirical_ms": round(t1_ms, 1),
         "t2_empirical_ms": round(t2_ms, 1),
         "timing_gap_ms": round(miss_mean - hit_mean, 1),
@@ -308,9 +310,24 @@ def _run_real_backend_incremental(backend_name, url, args, payload, out_path, sa
             "raw_results": results}
 
 
+def _roc_auc_measured(calib: dict) -> tuple[float | None, str]:
+    """Empirical ROC-AUC (hit vs miss) from the calibration SAMPLES returned by
+    calibrate_two_stage().  Fixed 2026-12-02 (Issue #6): the reported AUC used to be the
+    Gaussian approximation below, capped at 0.9999, not a measurement.  The attack-probe
+    AUCs used in the paper are computed from the raw probe logs by
+    experiments/regen_issue6_from_raw.py."""
+    hit, miss = calib.get("hit_ttfts_ms") or [], calib.get("miss_ttfts_ms") or []
+    if hit and miss:
+        sys.path.insert(0, str(_REPO / "experiments" / "analysis"))
+        from stats import roc_auc
+        return round(roc_auc(hit, miss, higher_is_positive=False), 4), "empirical_calibration_samples"
+    return None, "unavailable_no_samples"
+
+
 def _roc_auc_from_calib(calib: dict) -> float:
-    """Approximate ROC-AUC from calibration's hit/miss means+stds via a
-    Gaussian overlap estimate, since raw samples may not be stored."""
+    """NOT USED for reporting (kept for reference only).  Gaussian d' approximation from
+    calibration means/stds, capped at 0.9999 -- this is what produced the unmeasured
+    'AUC 0.9999' in earlier Issue-6 tables."""
     hit_mean, hit_std = calib.get("hit_mean_ms", 0), calib.get("hit_std_ms", 1)
     miss_mean, miss_std = calib.get("miss_mean_ms", 0), calib.get("miss_std_ms", 1)
     if hit_std <= 0 or miss_std <= 0:
@@ -512,6 +529,10 @@ def main():
         "characterizations": [], "attack_summaries": [], "raw_results": [],
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
+    sys.path.insert(0, str(_REPO / "experiments" / "analysis"))
+    from provenance import run_provenance
+    payload["provenance"] = run_provenance({"n_calib": args.n_calib,
+                                            "url_a": args.url_a, "url_b": args.url_b})
     _incremental_save(payload)
 
     def _run(name, url, offset):
