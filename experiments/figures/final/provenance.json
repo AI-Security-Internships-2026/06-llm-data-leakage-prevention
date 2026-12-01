@@ -1,0 +1,14 @@
+{
+  "runs": [
+    {
+      "dir": "experiments/results/final/vllm-20261118-183558-892f4bdf",
+      "manifest_sha256": "3991286f91048a2a6c78647b1e1d735901c503d74d1aa48c3466bdcc8c176e81",
+      "trials_sha256": "c7b272aab32860619f50f1f0c2ea68780f9fdeb99ce65e0fde0ff2ef64b7bd8d",
+      "oracle_sha256": "2bf34baa4e7f7609f5672f47d05540585b84a84500e0f1b2e077bde1c434d29a",
+      "perf_sha256": "53f603a86cf716e8aedd6faf692099b53a7ce12b2e2ebf3d25703d63faa8d03f"
+    }
+  ],
+  "simulated": false,
+  "command": "experiments/reproduce_paper.py --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf",
+  "reproduce_git": "5bc82683a34a4e73ad8bf6993f9969961b12f915"
+}
