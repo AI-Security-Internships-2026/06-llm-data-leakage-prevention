@@ -195,11 +195,20 @@ recovery is low but not literally zero.
 oracle generalizes across backends (AUC 0.9999 on both). Exact-value
 reconstruction degrades sharply but not completely on SGLang without
 backend-specific retuning for RadixAttention. Backend and algorithm effects
-are not conflated — per Issue #6 acceptance criteria. Per Issue #6's open
-supervisor request, raw probe-level TTFT for this comparison is still not
-committed anywhere (same root cause as Issue #2's still-open per-probe-data
-request) — that is the one remaining acceptance-criteria gap for this issue
-after this correction.
+are not conflated — per Issue #6 acceptance criteria.
+
+**Update (2026-10-20):** raw probe-level TTFT for this comparison is now
+supported — `run_backend_comparison.py` was already calling
+`reconstruct_victim_two_stage()` for both vLLM and SGLang, so once that
+function gained raw-probe logging for Issue #2, this script only needed the
+parameter wired through (it wasn't before). Verified end-to-end with mock
+components (schema: `run_id, victim, stage, probe_index, candidate, truth,
+ttft_ms, predicted_cache_state`, written to `<output>.raw_probes_<backend>.jsonl`
+per backend so vLLM and SGLang don't collide). **Status: code fixed, not yet
+backed by a real matched vLLM+SGLang run** — that still needs to actually
+happen (`python experiments/run_backend_comparison.py --backend-a vllm
+--backend-b sglang --n-victims 30`) before this acceptance-criteria item is
+fully closed, same pattern as Issue #5's finding above.
 
 **Tag:** `empirical` (matched measurement, live vLLM 0.27.1 + SGLang 0.5.19, 2026-09-25, n=30/backend)
 
@@ -279,3 +288,50 @@ anything related to name detection).
 **This variance should be reported in the paper as a limitation, not smoothed over**: two nominally identical 50-victim runs producing a 30-percentage-point swing in exact-recovery rate is itself a finding about the attack's reliability, and is exactly the kind of result the project's own Research Reporting Rule ("do not tune the experiment merely to obtain a positive result... report deviations from the planned setup") calls for reporting honestly rather than cherry-picking the more favorable run.
 
 **Tag:** `empirical` (both runs: live vLLM 0.27.1, DeepSeek-R1-Distill-Llama-8B, n=50, seed=42, 2026-10-14/15)
+
+---
+
+## Issue #5 — Load-Robustness ROC-AUC/TPR Evidence Was Mislabeled (Finding + Fix)
+
+**Finding (2026-10-18):** The Issue #5 GitHub comment's file-to-level table
+does not match what the cited files actually contain:
+
+| Comment claims | File | What it actually contains |
+|---|---|---|
+| L0 (0 tenants) | `load-test-2026-09-22-ddd807bd.json` | Real vLLM, full L0-L4 sweep (0/2/5/10/20 tenants) — but **no ROC-AUC/TPR field exists anywhere in this file** |
+| L1 (~2 tenants) | `load-test-2026-09-15-963f972a.json` | **`backend: "mock"`** — simulated data, only contains an L0 (0-tenant) entry. Has ROC-AUC, but it's synthetic (`rng.gauss`-sampled), not measured |
+| L2 (~5 tenants) | `load-test-2026-09-15-68b50862.json` | Real vLLM, full L0-L4 sweep — same as ddd807bd, no ROC-AUC field |
+| L3 (~10 tenants) | `load-test-2026-09-15-12ab7056.json` | Real vLLM, but only L0+L1 present (`n_levels_done: 2`) — never reached L3. No ROC-AUC field |
+| L4 (max stable) | `load-test-2026-09-14-8b003a55.json` | **`backend: "mock"`** — simulated, only an L0 entry. Same synthetic-ROC-AUC issue as 963f972a |
+
+So two of the five files cited as real per-level evidence are simulated, not
+measured, and none of the three real-backend files has ROC-AUC/TPR at all —
+the metric was never computed for the real backend path. Root cause: the
+`roc_auc`/`tpr_at_1pct_fpr`/`tpr_at_5pct_fpr` computation existed only in
+`run_load_test_v2.py:_run_mock_load_level()` (simulated-data path); the real
+backend's function, `_run_real_load_level()`, never computed it, so every
+real-backend run was structurally incapable of reporting this metric however
+many times it was rerun.
+
+**Fix (2026-10-18):** `calibrate_two_stage()` in `two_stage_reconstructor.py`
+already computed the raw per-sample hit/S1-hit/miss TTFT arrays internally
+(needed for its own Youden-J threshold search) but never returned them —
+only their means/stds were. It now also returns `hit_ttfts_ms`/
+`s1_hit_ttfts_ms`/`miss_ttfts_ms`. `_run_real_load_level()` now uses these
+with the project's own `experiments/analysis/stats.py:roc_auc()`/
+`tpr_at_fpr()` (the same functions the real Issue #10 benchmark pipeline
+uses) to compute real ROC-AUC, TPR@1%/5%FPR, and p95/p99 — the same metric
+definitions L1/L4's mock data used, just now actually measured.
+
+**Status:** code fixed; a clean, single, full L0-L4 real-vLLM sweep
+(`python experiments/run_load_test_v2.py --backend vllm --load-level all`)
+still needs to be run to produce the actual replacement evidence. Until that
+run exists, the Issue #5 acceptance criteria ("ROC-AUC + low-FPR TPR
+reported" across all required load levels) remain **not met** — the two
+previously-cited files for L1/L4 should not be used as real evidence going
+forward, and the GitHub comment's claim that "All 5 load levels confirmed on
+real vLLM server" needs a correction, since 2 of the 5 were not.
+
+**Tag:** finding = `empirical` (verified against the actual files' own
+`backend`/`n_levels_done`/oracle-key fields); fix = code change, not yet
+backed by a new real run.
