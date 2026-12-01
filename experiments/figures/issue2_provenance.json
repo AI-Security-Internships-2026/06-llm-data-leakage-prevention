@@ -1,9 +1,9 @@
 {
   "generated_by": "experiments/generate_figures.py",
   "inputs": {
-    "experiments/results/kv_week13_final_rerun.json": "63b0e63865b236eb6e44ccac2286ad70166c91015a66d51a52744c02a777fc5e",
+    "experiments/results/kv_week13_final_rerun.json": "2225eabe4f7e7862909fd25e4856c7a3588496bbfba4376ac3919ab211cc71cd",
     "experiments/results/kv_week13_final_rerun.json.raw_probes.jsonl": "ba6298024e5197bb90493636b452b9dcf24d17212f39ac115afdd3392ea850ae",
-    "experiments/results/kv_week13_final.json": "dbc1a7eb65a296c7e54d9f1a6ef3effbf204b39d3c25c464653678781aeb4277",
+    "experiments/results/kv_week13_final.json": "7a5c61437121fa46b0364110741afff6c555f64b67cf2171a701f35f73d92389",
     "experiments/results/final/vllm-20261118-183558-892f4bdf/trials.jsonl": "c7b272aab32860619f50f1f0c2ea68780f9fdeb99ce65e0fde0ff2ef64b7bd8d",
     "experiments/results/final/vllm-20261118-183558-892f4bdf/manifest.json": "3991286f91048a2a6c78647b1e1d735901c503d74d1aa48c3466bdcc8c176e81"
   },
