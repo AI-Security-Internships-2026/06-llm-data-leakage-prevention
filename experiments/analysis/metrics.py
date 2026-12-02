@@ -164,26 +164,31 @@ def oracle_quality(rows) -> dict:
 
 
 # ──────────────────────────────── perf ───────────────────────────────────────
-def perf_key(d, lvl, fpr=0.0) -> str:
-    return f"{d}|{lvl}" + (f"|fpr={float(fpr):g}" if fpr else "")
+def perf_key(d, lvl, fpr=0.0, style="rag_templated") -> str:
+    return (f"{d}|{lvl}" + (f"|fpr={float(fpr):g}" if fpr else "")
+            + (f"|style={style}" if style and style != "rag_templated" else ""))
+
+
+def _pk(r):
+    return (r["defense"], r["level"], float(r.get("fpr", 0.0)), r.get("style") or "rag_templated")
 
 
 def perf_metrics(rows, runs) -> dict:
     by = defaultdict(list)
     for r in rows:
-        by[(r["defense"], r["level"], float(r.get("fpr", 0.0)))].append(r)
+        by[_pk(r)].append(r)
     rb = defaultdict(list)
     for r in runs:
-        rb[(r["defense"], r["level"], float(r.get("fpr", 0.0)))].append(r)
+        rb[_pk(r)].append(r)
     out = {}
-    for (d, lvl, fpr), rs in by.items():
+    for (d, lvl, fpr, style), rs in by.items():
         t = np.array([r["ttft_ms"] for r in rs])
         per_seed = defaultdict(list)
         for r in rs:
             per_seed[r["seed"]].append(r["ttft_ms"])
         p50 = S.cluster_bootstrap_ci(per_seed, stat=np.median, n_boot=1000, seed=3)
         sens = [r for r in rs if r["sensitive"]]; clean = [r for r in rs if not r["sensitive"]]
-        runs_ = rb.get((d, lvl, fpr), [])
+        runs_ = rb.get((d, lvl, fpr, style), [])
         thr = [x["throughput_rps_wall" if x["throughput_kind"] == "wall" else "throughput_rps_model"]
                for x in runs_]
         chr_ = [x["cache_hit_rate"] for x in runs_ if x.get("cache_hit_rate") is not None]
@@ -192,8 +197,9 @@ def perf_metrics(rows, runs) -> dict:
             chr_ = [h for h in (vllm_cache_hit_rate(x) for x in runs_) if h is not None]
             chr_src = "vllm_prefix_cache_counters_server_wide" if chr_ else None
         alerts = [r for r in rs if r.get("sus_level") is not None]
-        out[perf_key(d, lvl, fpr)] = {
-            "defense": d, "level": lvl, "fpr": fpr, "n": len(rs), **S.quantiles(t, (50, 95, 99)),
+        out[perf_key(d, lvl, fpr, style)] = {
+            "defense": d, "level": lvl, "fpr": fpr, "style": style, "n": len(rs),
+            **S.quantiles(t, (50, 95, 99)),
             "ttft_mean": float(t.mean()), "p50_ci95": [p50[1], p50[2]],
             "isolation_fraction": float(np.mean([r["action"] != "SHARE" for r in rs])),
             "sensitive_share_rate": (float(np.mean([r["action"] == "SHARE" for r in sens])) if sens else None),
@@ -210,8 +216,9 @@ def perf_metrics(rows, runs) -> dict:
             "gpu": [x["gpu"] for x in runs_ if x.get("gpu")] or None,
             "_ttft": t.tolist()}
     for key, m in out.items():
-        base = out.get(perf_key("D0_no_defense", m["level"]))
-        if base and key != perf_key("D0_no_defense", m["level"]):
+        bkey = perf_key("D0_no_defense", m["level"], 0.0, m["style"])
+        base = out.get(bkey)
+        if base and key != bkey:
             bt, mt = np.array(base["_ttft"]), np.array(m["_ttft"])
             m["overhead_vs_D0"] = {
                 "p50_pct": 100 * (m["p50"] / base["p50"] - 1), "p95_pct": 100 * (m["p95"] / base["p95"] - 1),

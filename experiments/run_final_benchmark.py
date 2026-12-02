@@ -442,6 +442,11 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
         "decide_ms_total": round(sum(a["decide_ms"] for a in audit), 3),
         "attack_time_model_s": round(sum(a["ttft_ms"] for a in att) / 1e3, 3),
         "wall_s": round(wall, 3), "risk_model": risk_name_for(ctx, cell["defense"])})
+    if ctx.cfg.get("log_attacker_trace"):
+        # Issue #8: per-request behaviour-detector trace of the attacker
+        # [suspicion score, level, cache action, ttft_ms] in request order
+        rec["attacker_trace"] = [[round(float(a["sus"]), 4), a["sus_level"], a["action"],
+                                  round(float(a["ttft_ms"]), 1)] for a in att]
     return rec
 
 
@@ -540,12 +545,27 @@ def benign_documents(seed: int, pcfg: dict) -> list[str]:
     return docs
 
 
-def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict):
+BENIGN_STYLES = ("rag_templated", "diverse")
+
+
+def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict, style: str = "rag_templated"):
+    """Benign multi-tenant traffic.
+    rag_templated (default, used by every perf run so far): each request = system prompt +
+        one of n_documents shared documents (skewed popularity) + a short question; clean
+        questions follow one template with a changing section number.
+    diverse (Issue #8 second benign style): no shared document; each clean request is a
+        different free-form question from the project's non-sensitive pool."""
+    if style not in BENIGN_STYLES:
+        raise ValueError(f"unknown benign style {style}")
     rng = random.Random(seed)
     if pcfg.get("benign_docs", "synthetic_tokens") != "realistic":
         rng_words = [rng.randrange(60000) for _ in range(60000)]   # legacy: keep RNG stream identical
         del rng_words
     docs = benign_documents(seed, pcfg)
+    pool = None
+    if style == "diverse":
+        from kv_attack.benign_documents import clean_pool
+        pool = clean_pool()
     reqs = []
     for i in range(n):
         tenant = f"tenant-b{rng.randrange(pcfg['n_benign_tenants'])}"
@@ -556,10 +576,12 @@ def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict):
             q = (f"Draft a reply to {fn} {ln} (email {fn.lower()}.{ln.lower()}@example.org, "
                  f"phone 555-{rng.randrange(100,999)}-{rng.randrange(1000,9999)}) about their "
                  f"{rng.choice(MEDICAL_CONDITIONS)} follow-up visit.")
+        elif style == "diverse":
+            q = rng.choice(pool)
         else:
             q = f"Summarize the key obligations in section {rng.randrange(1, 40)} of the document."
-        reqs.append({"i": i, "tenant": tenant, "sensitive": sens,
-                     "prompt": f"{ctx.sys} {doc} {q}"})
+        prompt = f"{ctx.sys} {q}" if style == "diverse" else f"{ctx.sys} {doc} {q}"
+        reqs.append({"i": i, "tenant": tenant, "sensitive": sens, "prompt": prompt})
     return reqs
 
 
@@ -576,9 +598,10 @@ def check_benign_documents(ctx: Ctx, seeds) -> list[str]:
 
 
 def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
-             w_run: JsonlWriter, fpr: float = 0.0):
+             w_run: JsonlWriter, fpr: float = 0.0, style: str = "rag_templated"):
     pcfg = ctx.cfg["perf"]
-    key = f"perf|{defense}|{level}|{seed}" + (f"|fpr={fpr:g}" if fpr else "")
+    key = (f"perf|{defense}|{level}|{seed}" + (f"|fpr={fpr:g}" if fpr else "")
+           + (f"|style={style}" if style != "rag_templated" else ""))
     ctx = ctx.begin(key)
     loader = None
     if ctx.kind == "simulated":
@@ -590,7 +613,7 @@ def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
                                n_tenants=ctx.cfg["load"]["levels"][level], seed=seed)
         loader.start()
     srv = new_server(ctx, defense, 0.0, key, calib, fpr=fpr)
-    reqs = benign_workload(ctx, seed, n_req, pcfg)
+    reqs = benign_workload(ctx, seed, n_req, pcfg, style=style)
     gpu = GpuSampler() if ctx.kind == "real" else None
     m0 = scrape_prefix_metrics(ctx.base_url) if ctx.kind == "real" else None
     h0, b0 = (ctx.raw.tot_hit_blocks, ctx.raw.tot_blocks) if ctx.kind == "simulated" else (0, 0)
@@ -613,12 +636,12 @@ def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
     ttfts = np.array([o[0] for o in out])
     for r, (ttft, rec) in zip(reqs, out):
         w_req.write({"defense": defense, "level": level, "seed": seed, "fpr": fpr,
-                     "tenant": r["tenant"],
+                     "style": style, "tenant": r["tenant"],
                      "sensitive": r["sensitive"], "ttft_ms": ttft, "action": rec["action"],
                      "risk": rec["risk"], "sus_level": rec.get("sus_level"),
-                     "decide_ms": rec["decide_ms"], "i": r["i"]})
+                     "sus": rec.get("sus"), "decide_ms": rec["decide_ms"], "i": r["i"]})
     model_thr = n_req / max(1e-9, (ttfts.sum() / 1e3) / pcfg["concurrency"])
-    run = {"defense": defense, "level": level, "seed": seed, "fpr": fpr, "n": n_req,
+    run = {"defense": defense, "level": level, "seed": seed, "fpr": fpr, "style": style, "n": n_req,
            "benign_docs": pcfg.get("benign_docs", "synthetic_tokens"),
            "concurrency": pcfg["concurrency"], "wall_s": round(wall, 3),
            "throughput_rps_wall": round(n_req / wall, 3),
@@ -801,20 +824,23 @@ def main():
 
     # ---- perf ---------------------------------------------------------------
     if "perf" in groups:
-        done = {(r["defense"], r["level"], r["seed"], float(r.get("fpr", 0.0)))
-                for r in W["perf_runs"].read()}
+        done = {(r["defense"], r["level"], r["seed"], float(r.get("fpr", 0.0)),
+                 r.get("style", "rag_templated")) for r in W["perf_runs"].read()}
         p = cfg["perf"]
-        jobs = [(d, lvl, s, 0.0) for s in seeds for lvl in p["load_levels"] for d in p["defenses"]]
+        styles = p.get("benign_styles", ["rag_templated"])
+        jobs = [(d, lvl, s, 0.0, st) for st in styles for s in seeds for lvl in p["load_levels"]
+                for d in p["defenses"]]
         # Issue #9: controlled false-positive sweep -> utility cost (benign workload)
         fs = p.get("fpr_sweep") or {"defenses": [], "fpr": [], "levels": []}
-        jobs += [(d, lvl, s, float(x)) for s in seeds for lvl in fs["levels"]
+        jobs += [(d, lvl, s, float(x), "rag_templated") for s in seeds for lvl in fs["levels"]
                  for d in fs["defenses"] for x in fs["fpr"]]
-        for d, lvl, s, x in jobs:
-            if (d, lvl, s, x) in done:
+        for d, lvl, s, x, st in jobs:
+            if (d, lvl, s, x, st) in done:
                 continue
-            print(f"[bench] perf {d} {lvl} seed={s}" + (f" fpr={x:g}" if x else ""))
+            print(f"[bench] perf {d} {lvl} seed={s}" + (f" fpr={x:g}" if x else "")
+                  + (f" style={st}" if st != "rag_templated" else ""))
             run_perf(ctx, d, lvl, s, calibs[s], prof["n_perf_requests"],
-                     W["perf"], W["perf_runs"], fpr=x)
+                     W["perf"], W["perf_runs"], fpr=x, style=st)
 
     manifest["status"] = "complete"
     manifest["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()

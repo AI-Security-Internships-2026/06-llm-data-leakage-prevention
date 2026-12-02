@@ -7,7 +7,8 @@ from the committed raw files.
 
 | Run | Purpose | Issues | Config / script | Est. time |
 |---|---|---|---|---|
-| G1 | perf phase with PII-free benign docs, FP sweep, P1 (Presidio+BART), low-rate attacker | #22 #23 #24 #25 | `configs/final_benchmark_g1.yaml` | ~5-7 h |
+| G1 | perf phase with PII-free benign docs, FP sweep, P1 (Presidio+BART), low-rate attacker | #22 #23 #24 #25 | `configs/final_benchmark_g1.yaml` | ~12 h (done: `vllm-20261202-060531-17b69102`) |
+| G1b | behaviour detector: per-request traces, 2 attack + 2 benign styles, static vs dynamic | #23 | `configs/behaviour_eval_g1b.yaml` | ~3.5 h |
 | G2 | load sweep L0-L4, 30 victims/level, raw probes + calibration samples saved | #20 | `experiments/run_load_test_v2.py` | ~12-16 h |
 | G3 | full fixed matrix on the second backend (SGLang) | #25 | `configs/final_benchmark_v2.yaml`, profile `reduced` | see `--dry-run` |
 | G4 | A1 vs A2 on the same 30 victims, same setup | #17 | `configs/linear_baseline_g4.yaml` | ~6-7 h |
@@ -72,6 +73,28 @@ Regenerate the Issue #10 figures/tables (primary run + G1 supplement):
 python experiments/reproduce_paper.py \
     --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf \
     --supplement experiments/results/final/<G1 run dir>
+```
+
+### 2a. Issue #7 and #9 figures/tables from G1 (no GPU)
+
+```bash
+# natural detector errors, current environment (seconds, CPU only)
+python experiments/run_natural_error_realistic.py
+python experiments/regen_issue7_from_runs.py experiments/results/final/<G1 run dir>
+python experiments/regen_issue9_from_runs.py \
+    --primary experiments/results/final/vllm-20261118-183558-892f4bdf \
+    --g1 experiments/results/final/<G1 run dir> \
+    --natural experiments/results/natural-error-realistic-<new run id>.json
+```
+
+### 2b. G1b (behaviour detection, Issue #8; ~3.5 h)
+
+```bash
+PYTHONUNBUFFERED=1 python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 \
+    --config configs/behaviour_eval_g1b.yaml --profile standard \
+    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35" \
+    2>&1 | tee logs/g1b.log
+python experiments/regen_issue8_from_run.py experiments/results/final/<G1b run dir>
 ```
 
 ## 3. G2 (load sweep, Issue #5)

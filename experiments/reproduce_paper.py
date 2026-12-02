@@ -420,7 +420,11 @@ def table4(c):
                     "layer (nothing derived). Performance columns: benign workload, load L0. Oracle columns: "
                     "attacker-side probe phase. TTFT excludes the policy decision time, which is reported "
                     "separately (decision ms). Cache hit = server-wide vLLM prefix-cache hit rate during the "
-                    "perf run (token-level counters). " + perf_source_note(c))
+                    "perf run (token-level counters). Oracle AUC = attacker's full-hit vs miss probes "
+                    "under that defense; |AUC - 0.5| is the separability. Values far below 0.5 (e.g. under "
+                    "content-based defenses) mean the TTFT difference reflects the defense's decision on the "
+                    "attacker's own probe (probes with a real name are isolated, random-name probes shared), "
+                    "not the victim's cache state. " + perf_source_note(c))
 
 
 def perf_source_note(c):

@@ -128,8 +128,27 @@ def main() -> int:
 
     gate = PresidioGate()
 
+    # Index of the has_person_name flag in each case tuple.  MEDICAL cases are
+    # (text, condition_in_keyword_list, has_person_name) -> index 2.  Runs before
+    # 2026-11-03 passed index 1 here, i.e. split "with/without name" by keyword-list
+    # membership; their no-name / with-name numbers are therefore mislabelled.
     medical = _run(gate, MEDICAL_CASES, 2)
     enterprise = _run(gate, ENTERPRISE_CASES, 1)
+
+    # determinism check: re-run every case twice more and count verdict flips
+    flips = {}
+    for cat, cases in (("MEDICAL", MEDICAL_CASES), ("ENTERPRISE_CONFIDENTIAL", ENTERPRISE_CASES)):
+        flips[cat] = sum(1 for c in cases if len({bool(gate.is_pii(c[0])) for _ in range(3)}) > 1)
+
+    import importlib.metadata as md
+    versions = {}
+    for pkg in ("presidio-analyzer", "presidio-anonymizer", "spacy", "en-core-web-lg", "thinc", "numpy"):
+        try:
+            versions[pkg] = md.version(pkg)
+        except Exception:
+            versions[pkg] = None
+    sys.path.insert(0, str(_REPO / "experiments" / "analysis"))
+    from provenance import run_provenance
 
     result = {
         "run_id": f"natural-error-realistic-{time.strftime('%Y-%m-%d')}-{uuid.uuid4().hex[:8]}",
@@ -144,20 +163,18 @@ def main() -> int:
         "detector": "kv_attack.pareto_runner.PresidioGate (same class used by the M3 pipeline)",
         "MEDICAL": medical,
         "ENTERPRISE_CONFIDENTIAL": enterprise,
+        "determinism_flips_in_3_repeats": flips,
+        "versions": versions,
+        "provenance": run_provenance(),
         "interpretation": (
-            "MEDICAL misses are driven by condition-keyword-list coverage, NOT "
-            "by name absence (the condition regex fires independent of PERSON "
-            "detection) — conditions outside the ~20-item hardcoded list "
-            "(endometriosis, psoriasis, fibromyalgia, IBS, eczema, gout, "
-            "vertigo, and common abbreviations like T2DM/HTN) are missed "
-            "regardless of whether a name is present. No-name realistic FNR "
-            "measured at 58.3%, worse than the previously-guessed 15-40% range. "
-            "ENTERPRISE_CONFIDENTIAL has no keyword-regex supplement at all; "
-            "detection relies entirely on incidental Presidio PERSON/DATE_TIME "
-            "hits (e.g. tagging 'Friday' or 'Q4' as DATE_TIME) rather than "
-            "recognizing the actual sensitive project/deal content — the 75-80% "
-            "'recall' measured here is not a reliable signal that the "
-            "confidential content itself was what triggered isolation."
+            "MEDICAL misses are driven by condition-keyword-list coverage, not by name absence "
+            "(the condition regex fires independently of PERSON detection): conditions outside the "
+            "hardcoded list (e.g. endometriosis, psoriasis, fibromyalgia, IBS, eczema, gout, vertigo, "
+            "abbreviations such as T2DM/HTN) are missed whether or not a name is present. "
+            f"Measured here: MEDICAL overall FNR {medical['overall_fnr']:.2f}, no-name FNR "
+            f"{medical['no_name_fnr']:.2f} (n={medical['no_name_n']}); ENTERPRISE_CONFIDENTIAL overall FNR "
+            f"{enterprise['overall_fnr']:.2f}. ENTERPRISE_CONFIDENTIAL has no keyword supplement; its "
+            "detections come from incidental PERSON/DATE_TIME entities, not from the confidential content."
         ),
     }
 
