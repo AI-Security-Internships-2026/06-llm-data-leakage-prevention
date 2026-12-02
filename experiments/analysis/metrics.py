@@ -35,7 +35,37 @@ def load_run(run_dir) -> dict:
 
 
 def cell_id(t) -> str:
-    return f"{t['attack']}|{t['defense']}|fnr={t['fnr']}|{t['load']}"
+    think = t.get("attacker_think_s") or 0.0
+    return (f"{t['attack']}|{t['defense']}|fnr={t['fnr']}|{t['load']}"
+            + (f"|think={think:g}" if think else ""))
+
+
+def _prefix_counter(lines, name):
+    """Sum a vLLM prefix-cache counter (all label sets) from scraped /metrics lines."""
+    if not lines:
+        return None
+    tot, seen = 0.0, False
+    for ln in lines:
+        if ln.startswith(name + "{") or ln.startswith(name + " "):
+            try:
+                tot += float(ln.rsplit(" ", 1)[1])
+                seen = True
+            except ValueError:
+                pass
+    return tot if seen else None
+
+
+def vllm_cache_hit_rate(run: dict):
+    """Server-wide prefix-cache hit rate during one perf run, from the vLLM counters scraped
+    before/after it (hits_total / queries_total deltas, in tokens).  Includes background-load
+    traffic at L1-L3, so it is a property of the whole server, not of the defense alone."""
+    q0 = _prefix_counter(run.get("vllm_prefix_metrics_before"), "vllm:prefix_cache_queries_total")
+    q1 = _prefix_counter(run.get("vllm_prefix_metrics_after"), "vllm:prefix_cache_queries_total")
+    h0 = _prefix_counter(run.get("vllm_prefix_metrics_before"), "vllm:prefix_cache_hits_total")
+    h1 = _prefix_counter(run.get("vllm_prefix_metrics_after"), "vllm:prefix_cache_hits_total")
+    if None in (q0, q1, h0, h1) or q1 - q0 <= 0:
+        return None
+    return (h1 - h0) / (q1 - q0)
 
 
 # ─────────────────────────────── security ────────────────────────────────────
@@ -58,7 +88,8 @@ def security_cells(trials: list[dict]) -> dict:
         cb = S.cluster_bootstrap_ci(per_seed, n_boot=2000, seed=1)
         out[cid] = {
             "attack": ts[0]["attack"], "defense": ts[0]["defense"], "fnr": ts[0]["fnr"],
-            "load": ts[0]["load"], "n": n, "k_exact": k, "asr": k / n, "wilson95": [lo_w, hi_w],
+            "load": ts[0]["load"], "attacker_think_s": ts[0].get("attacker_think_s") or 0.0,
+            "n": n, "k_exact": k, "asr": k / n, "wilson95": [lo_w, hi_w],
             "seed_cluster_bootstrap95": [cb[1], cb[2]], "n_seeds": len(per_seed),
             "asr_by_seed": {str(s): float(np.mean(v)) for s, v in per_seed.items()},
             "queries": {**S.quantiles(calls, (50, 95)), "mean": float(np.mean(calls))},
@@ -133,27 +164,36 @@ def oracle_quality(rows) -> dict:
 
 
 # ──────────────────────────────── perf ───────────────────────────────────────
+def perf_key(d, lvl, fpr=0.0) -> str:
+    return f"{d}|{lvl}" + (f"|fpr={float(fpr):g}" if fpr else "")
+
+
 def perf_metrics(rows, runs) -> dict:
     by = defaultdict(list)
     for r in rows:
-        by[(r["defense"], r["level"])].append(r)
+        by[(r["defense"], r["level"], float(r.get("fpr", 0.0)))].append(r)
     rb = defaultdict(list)
     for r in runs:
-        rb[(r["defense"], r["level"])].append(r)
+        rb[(r["defense"], r["level"], float(r.get("fpr", 0.0)))].append(r)
     out = {}
-    for (d, lvl), rs in by.items():
+    for (d, lvl, fpr), rs in by.items():
         t = np.array([r["ttft_ms"] for r in rs])
         per_seed = defaultdict(list)
         for r in rs:
             per_seed[r["seed"]].append(r["ttft_ms"])
         p50 = S.cluster_bootstrap_ci(per_seed, stat=np.median, n_boot=1000, seed=3)
         sens = [r for r in rs if r["sensitive"]]; clean = [r for r in rs if not r["sensitive"]]
-        runs_ = rb.get((d, lvl), [])
+        runs_ = rb.get((d, lvl, fpr), [])
         thr = [x["throughput_rps_wall" if x["throughput_kind"] == "wall" else "throughput_rps_model"]
                for x in runs_]
         chr_ = [x["cache_hit_rate"] for x in runs_ if x.get("cache_hit_rate") is not None]
-        out[f"{d}|{lvl}"] = {
-            "defense": d, "level": lvl, "n": len(rs), **S.quantiles(t, (50, 95, 99)),
+        chr_src = "sim_ground_truth_blocks" if chr_ else None
+        if not chr_:
+            chr_ = [h for h in (vllm_cache_hit_rate(x) for x in runs_) if h is not None]
+            chr_src = "vllm_prefix_cache_counters_server_wide" if chr_ else None
+        alerts = [r for r in rs if r.get("sus_level") is not None]
+        out[perf_key(d, lvl, fpr)] = {
+            "defense": d, "level": lvl, "fpr": fpr, "n": len(rs), **S.quantiles(t, (50, 95, 99)),
             "ttft_mean": float(t.mean()), "p50_ci95": [p50[1], p50[2]],
             "isolation_fraction": float(np.mean([r["action"] != "SHARE" for r in rs])),
             "sensitive_share_rate": (float(np.mean([r["action"] == "SHARE" for r in sens])) if sens else None),
@@ -163,11 +203,15 @@ def perf_metrics(rows, runs) -> dict:
             "throughput_rps_mean": (float(np.mean(thr)) if thr else None),
             "throughput_kind": (runs_[0]["throughput_kind"] if runs_ else None),
             "cache_hit_rate_mean": (float(np.mean(chr_)) if chr_ else None),
+            "cache_hit_rate_source": chr_src,
+            "benign_alert_rate": (float(np.mean([r["sus_level"] == "ALERT" for r in alerts]))
+                                  if alerts else None),
+            "benign_docs": (runs_[0].get("benign_docs", "synthetic_tokens") if runs_ else None),
             "gpu": [x["gpu"] for x in runs_ if x.get("gpu")] or None,
             "_ttft": t.tolist()}
     for key, m in out.items():
-        base = out.get(f"D0_no_defense|{m['level']}")
-        if base and m["defense"] != "D0_no_defense":
+        base = out.get(perf_key("D0_no_defense", m["level"]))
+        if base and key != perf_key("D0_no_defense", m["level"]):
             bt, mt = np.array(base["_ttft"]), np.array(m["_ttft"])
             m["overhead_vs_D0"] = {
                 "p50_pct": 100 * (m["p50"] / base["p50"] - 1), "p95_pct": 100 * (m["p95"] / base["p95"] - 1),
@@ -178,14 +222,49 @@ def perf_metrics(rows, runs) -> dict:
     return out
 
 
-def compute(run_dir) -> dict:
-    r = load_run(run_dir)
+def merge_supplements(r: dict, supplement_dirs) -> dict:
+    """Merge supplementary runs of the SAME backend/model/server config into run r.
+    trials : union; a trial_key present in two runs is an error (nothing is double counted)
+    oracle : union by defense; the primary run wins for a defense present in both
+    perf   : if a supplement has perf rows, they REPLACE the primary's perf entirely
+             (used when the primary's benign workload was invalid -- recorded in 'merge_notes')."""
+    notes = []
+    for sd in supplement_dirs or []:
+        s = load_run(sd)
+        for k in ("model_id",):
+            if s["manifest"]["config"][k] != r["manifest"]["config"][k]:
+                raise SystemExit(f"supplement {sd}: {k} differs from primary run")
+        if s["manifest"]["backend"] != r["manifest"]["backend"]:
+            raise SystemExit(f"supplement {sd}: backend differs from primary run")
+        have = {t["trial_key"] for t in r["trials"] if not t.get("error")}
+        clash = [t["trial_key"] for t in s["trials"] if not t.get("error") and t["trial_key"] in have]
+        if clash:
+            raise SystemExit(f"supplement {sd}: trial keys already in primary: {clash[:3]}")
+        r["trials"] = r["trials"] + s["trials"]
+        prim_def = {o["defense"] for o in r["oracle"]}
+        r["oracle"] = r["oracle"] + [o for o in s["oracle"] if o["defense"] not in prim_def]
+        if s["perf"]:
+            notes.append(f"perf phase taken from {s['manifest']['run_id']} "
+                         f"(benign_docs={s['manifest']['config']['perf'].get('benign_docs')}); "
+                         f"primary perf discarded "
+                         f"(benign_docs={r['manifest']['config']['perf'].get('benign_docs', 'synthetic_tokens')})")
+            r["perf"], r["perf_runs"] = s["perf"], s["perf_runs"]
+        notes.append(f"merged supplement {s['manifest']['run_id']}: {len(s['trials'])} trials, "
+                     f"git {str(s['manifest'].get('git_commit'))[:8]} dirty={s['manifest'].get('git_dirty')}")
+        r.setdefault("supplements", []).append(s)
+    r["merge_notes"] = notes
+    return r
+
+
+def compute(run_dir, supplement_dirs=None) -> dict:
+    r = merge_supplements(load_run(run_dir), supplement_dirs)
     cells = security_cells(r["trials"])
     errs = [t for t in r["trials"] if t.get("error")]
     perf = perf_metrics(r["perf"], r["perf_runs"])
     res = {"run_id": r["manifest"]["run_id"], "backend_kind": r["manifest"]["backend_kind"],
            "status": r["manifest"].get("status"), "n_trials": len(r["trials"]),
            "n_trial_errors": len(errs), "error_examples": [e["error"] for e in errs[:3]],
+           "merge_notes": r.get("merge_notes", []),
            "security": cells, "paired_vs_D0": paired_vs_baseline(r["trials"], cells),
            "oracle": oracle_quality(r["oracle"]), "perf": perf}
     for v in res["perf"].values():

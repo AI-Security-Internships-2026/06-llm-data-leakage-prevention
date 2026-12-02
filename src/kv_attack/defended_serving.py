@@ -73,10 +73,11 @@ class DefenseSpec:
     thr_high: float = 0.65
     cooldown_probes: int = 10
     description: str = ""
+    risk_model: Optional[str] = None   # None = the run's default content detector
 
 
-def _spec(name, pol, content, conf=False, beh=False, desc=""):
-    return DefenseSpec(name, pol, content, conf, 0.7, beh, description=desc)
+def _spec(name, pol, content, conf=False, beh=False, desc="", risk_model=None):
+    return DefenseSpec(name, pol, content, conf, 0.7, beh, description=desc, risk_model=risk_model)
 
 
 DEFENSES: dict[str, DefenseSpec] = {s.name: s for s in [
@@ -93,6 +94,9 @@ DEFENSES: dict[str, DefenseSpec] = {s.name: s for s in [
     _spec("AB2_content_confidence", POLICY_D4, True, True, desc="content + confidence gate"),
     _spec("AB3_behavior_only", POLICY_D0, False, False, True, desc="behaviour only"),
     _spec("FULL_all_components", POLICY_D4, True, True, True, desc="all components (= D5)"),
+    # Issue #9 comparison: Presidio + semantic (BART zero-shot) detector, binary isolation
+    _spec("P1_presidio_semantic", POLICY_D3, True, risk_model="presidio_semantic",
+          desc="isolate if Presidio OR the BART semantic judge flags PII"),
 ]}
 CORE_DEFENSES = ["D0_no_defense", "D1_full_isolation", "D2_tenant_salt",
                  "D3_binary_pii", "D4_risk_adaptive", "D5_risk_behavior"]
@@ -142,15 +146,43 @@ def regex_risk(text: str) -> RiskSignal:
     return build_risk_signal({"entities": ents, "risk_level": lvl})
 
 
+def presidio_semantic_risk(text: str) -> RiskSignal:
+    """Presidio, then the BART zero-shot judge (src/llm_judge.py) for anything Presidio
+    does not already rate HIGH.  A judge 'PII' verdict adds a SEMANTIC_PII entity with the
+    judge's confidence, so the policy sees it as a detection.
+
+    Fails loudly if the BART model cannot be loaded: llm_judge otherwise falls back to
+    keyword regexes silently, which would turn this defense into a different detector."""
+    import os
+    import sys
+    _src = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    if _src not in sys.path:
+        sys.path.insert(0, _src)
+    import llm_judge
+    from detector import detect_pii
+    if llm_judge._load_pipeline() is None:
+        raise RuntimeError("P1_presidio_semantic: BART model facebook/bart-large-mnli could not be "
+                           "loaded; refusing to fall back to regex")
+    raw = detect_pii(text)
+    if raw["risk_level"] != "HIGH":
+        j = llm_judge.judge_text(text)
+        if j.model is None:
+            raise RuntimeError("P1_presidio_semantic: judge used the regex fallback")
+        if j.is_pii:
+            raw = {**raw, "risk_level": "HIGH",
+                   "entities": raw["entities"] + [{"type": "SEMANTIC_PII", "score": j.confidence}]}
+    return build_risk_signal(raw)
+
+
 RISK_FNS: dict[str, Callable[[str], RiskSignal]] = {
-    "presidio": presidio_risk, "regex": regex_risk}
+    "presidio": presidio_risk, "regex": regex_risk, "presidio_semantic": presidio_semantic_risk}
 
 
 # ── The server ────────────────────────────────────────────────────────────────
 class DefendedServer:
     def __init__(self, backend: BackendClient, spec: DefenseSpec, *,
                  risk_fn: Callable[[str], RiskSignal] = presidio_risk,
-                 fnr: float = 0.0, seed: int = 0,
+                 fnr: float = 0.0, fpr: float = 0.0, seed: int = 0,
                  hit_threshold_ms: float = 300.0,
                  victim_tenant: str = "tenant-victim",
                  attacker_think_s: float = 0.0, other_think_s: float = 5.0,
@@ -160,6 +192,7 @@ class DefendedServer:
         self.spec = spec
         self.risk_fn = risk_fn
         self.fnr = float(fnr)
+        self.fpr = float(fpr)
         self.hit_threshold_ms = hit_threshold_ms
         self.victim_tenant = victim_tenant
         self.think = {"attacker": attacker_think_s}
@@ -209,6 +242,12 @@ class DefendedServer:
         if self.fnr > 0 and sig.pii_flag and self._rng.random() < self.fnr:
             sig = dataclasses.replace(sig, risk_level="LOW", pii_flag=False,
                                       risk_score=0.0, entity_types=[])
+        # per-request false-positive injection (Issue #9): a clean request is reported
+        # as HIGH-risk PII with full confidence (so the confidence gate cannot undo it).
+        # Only drawn when fpr > 0, so fpr=0 runs keep the exact RNG sequence of earlier runs.
+        elif self.fpr > 0 and not sig.pii_flag and self._rng.random() < self.fpr:
+            sig = dataclasses.replace(sig, risk_level="HIGH", pii_flag=True, risk_score=1.0,
+                                      detector_confidence=1.0, entity_types=["INJECTED_FP"])
         if (self.spec.use_confidence and sig.pii_flag
                 and sig.detector_confidence < self.spec.conf_threshold):
             sig = dataclasses.replace(sig, risk_level="LOW", pii_flag=False, risk_score=0.0)

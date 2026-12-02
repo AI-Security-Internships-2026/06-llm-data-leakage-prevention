@@ -256,11 +256,24 @@ def rebind_victim(ctx: Ctx, v: dict) -> dict:
     return out
 
 
-def new_server(ctx: Ctx, defense, fnr, key, calib):
-    srv = DefendedServer(ctx.raw, ctx.spec(defense), risk_fn=lambda p: ctx.risk_fn(p),
-                         fnr=fnr, seed=shash(key) & 0xFFFF,
-                         hit_threshold_ms=calib["t1_threshold_ms"], canon_fn=ctx.canon)
-    srv._risk_cache = ctx.shared_risk_cache
+def risk_name_for(ctx: Ctx, defense: str) -> str:
+    """Content detector used by this defense: its own (e.g. P1 = presidio_semantic) or the
+    run default.  The simulated backend always uses the regex stand-in."""
+    if ctx.kind == "simulated":
+        return ctx.risk_name
+    return DEFENSES[defense].risk_model or ctx.risk_name
+
+
+def new_server(ctx: Ctx, defense, fnr, key, calib, fpr: float = 0.0, attacker_think_s: float = 0.0):
+    rname = risk_name_for(ctx, defense)
+    rfn = RISK_FNS[rname]
+    srv = DefendedServer(ctx.raw, ctx.spec(defense), risk_fn=lambda p: rfn(p),
+                         fnr=fnr, fpr=fpr, seed=shash(key) & 0xFFFF,
+                         hit_threshold_ms=calib["t1_threshold_ms"], canon_fn=ctx.canon,
+                         attacker_think_s=attacker_think_s)
+    # one detection cache PER detector (fixed 2026-12-02: a single shared cache would let
+    # one detector's verdict be reused by a defense that uses a different detector)
+    srv._risk_cache = ctx.shared_risk_cache.setdefault(rname, {})
     return srv
 
 
@@ -333,43 +346,51 @@ def canon(cfg, defense: str) -> str:
 def build_cells(cfg, profile) -> list[dict]:
     cells: dict[tuple, dict] = {}
 
-    def add(attack, defense, fnr=0.0, load="L0", group="core"):
+    def add(attack, defense, fnr=0.0, load="L0", group="core", think=0.0):
         d = canon(cfg, defense)
         if not DEFENSES[d].use_content:
             fnr = 0.0                                   # fnr is a no-op without a content layer
-        k = (attack, d, round(float(fnr), 4), load)
+        k = (attack, d, round(float(fnr), 4), load, float(think))
         c = cells.setdefault(k, {"attack": attack, "defense": d, "fnr": k[2], "load": load,
-                                 "groups": []})
+                                 "attacker_think_s": float(think), "groups": []})
         if group not in c["groups"]:
             c["groups"].append(group)
 
-    for blk in cfg["core"]:
+    # every block is optional so that a supplementary run can contain only some groups
+    for blk in cfg.get("core", []):
         for d in blk["defenses"]:
             add(blk["attack"], d, group="core")
-    fs = cfg["fn_sweep"]
+    fs = cfg.get("fn_sweep") or {"defenses": []}
     for d in fs["defenses"]:
         for f in [0.0] + list(fs["fnr"]):
             add(fs["attack"], d, fnr=f, group="fn_sweep")
-    ab = cfg["ablation"]
+    ab = cfg.get("ablation") or {"fnr": [], "conditions": []}
     for f in ab["fnr"]:
         for d in ab["conditions"]:
             add(ab["attack"], d, fnr=f, group="ablation")
-    ld = cfg["load"]
+    ld = cfg.get("load") or {"levels": {}, "defenses": []}
     for lvl in ld["levels"]:
-        for d in ld["defenses"]:
+        for d in ld.get("defenses", []):
             add(ld["attack"], d, load=lvl, group="load")
+    # Issue #8: slow attacker -- same attack, but the attacker waits attacker_think_s between
+    # requests (on the defense's virtual clock, so no extra wall time is spent)
+    lr = cfg.get("low_rate") or {"defenses": []}
+    for d in lr["defenses"]:
+        add(lr["attack"], d, group="low_rate", think=lr["attacker_think_s"])
     return list(cells.values())
 
 
 def trial_key(cell, seed, vidx):
+    think = cell.get("attacker_think_s") or 0.0
     return (f"{cell['attack']}|{cell['defense']}|fnr={cell['fnr']}|"
-            f"{cell['load']}|seed={seed}|v={vidx}")
+            f"{cell['load']}|seed={seed}|v={vidx}" + (f"|think={think:g}" if think else ""))
 
 
 def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
     key = trial_key(cell, seed, vidx)
     rec = {"trial_key": key, **{k: cell[k] for k in ("attack", "defense", "fnr", "load")},
            "groups": cell["groups"], "seed": seed, "victim_idx": vidx,
+           "attacker_think_s": cell.get("attacker_think_s", 0.0),
            "ground_truth": victim["ground_truth"], "error": None}
     loader = None
     try:
@@ -384,7 +405,8 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
                                    n_tenants=ctx.cfg["load"]["levels"][cell["load"]],
                                    seed=shash(key) & 0xFFFF)
             loader.start()
-        srv = new_server(ctx, cell["defense"], cell["fnr"], key, calib)
+        srv = new_server(ctx, cell["defense"], cell["fnr"], key, calib,
+                         attacker_think_s=cell.get("attacker_think_s", 0.0))
         srv.client("tenant-victim", "victim").measure_ttft(str(victim["prompt"]))  # seed
         view = srv.client("tenant-attacker", "attacker")
         t0 = time.perf_counter()
@@ -419,7 +441,7 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
         "max_suspicion": max([a["sus"] for a in att], default=0.0),
         "decide_ms_total": round(sum(a["decide_ms"] for a in audit), 3),
         "attack_time_model_s": round(sum(a["ttft_ms"] for a in att) / 1e3, 3),
-        "wall_s": round(wall, 3), "risk_model": ctx.risk_name})
+        "wall_s": round(wall, 3), "risk_model": risk_name_for(ctx, cell["defense"])})
     return rec
 
 
@@ -500,13 +522,30 @@ class GpuSampler:
                 "mem_mib_max": float(np.max(m))}
 
 
-def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict):
+def benign_documents(seed: int, pcfg: dict) -> list[str]:
+    """Shared documents of the benign workload.
+    'realistic' (default for new configs): PII-free text, see kv_attack/benign_documents.py.
+    'synthetic_tokens' (legacy, used by run vllm-20261118-183558-892f4bdf): random 'w12345'
+    tokens -- spaCy tags many of them as LOCATION, so the content detector flagged every
+    benign request; kept only so the old run's workload remains reproducible."""
+    if pcfg.get("benign_docs", "synthetic_tokens") == "realistic":
+        from kv_attack.benign_documents import build_documents
+        return build_documents(pcfg["n_documents"], pcfg["document_blocks"] * 16, seed)
     rng = random.Random(seed)
     words = [f"w{rng.randrange(60000)}" for _ in range(60000)]
     docs = []
     for d in range(pcfg["n_documents"]):
         drng = random.Random(shash(f"doc{seed}-{d}"))
         docs.append(" ".join(drng.choice(words) for _ in range(pcfg["document_blocks"] * 16 + 8)))
+    return docs
+
+
+def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict):
+    rng = random.Random(seed)
+    if pcfg.get("benign_docs", "synthetic_tokens") != "realistic":
+        rng_words = [rng.randrange(60000) for _ in range(60000)]   # legacy: keep RNG stream identical
+        del rng_words
+    docs = benign_documents(seed, pcfg)
     reqs = []
     for i in range(n):
         tenant = f"tenant-b{rng.randrange(pcfg['n_benign_tenants'])}"
@@ -524,10 +563,22 @@ def benign_workload(ctx: Ctx, seed: int, n: int, pcfg: dict):
     return reqs
 
 
-def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
-             w_run: JsonlWriter):
+def check_benign_documents(ctx: Ctx, seeds) -> list[str]:
+    """Abort BEFORE spending GPU time if the content detector flags a benign document."""
+    from kv_attack.benign_documents import check_documents
     pcfg = ctx.cfg["perf"]
-    key = f"perf|{defense}|{level}|{seed}"
+    if pcfg.get("benign_docs", "synthetic_tokens") != "realistic" or ctx.kind == "simulated":
+        return []
+    probs = []
+    for s in seeds:
+        probs += [f"seed {s} {p}" for p in check_documents(benign_documents(s, pcfg), RISK_FNS[ctx.risk_name])]
+    return probs
+
+
+def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
+             w_run: JsonlWriter, fpr: float = 0.0):
+    pcfg = ctx.cfg["perf"]
+    key = f"perf|{defense}|{level}|{seed}" + (f"|fpr={fpr:g}" if fpr else "")
     ctx = ctx.begin(key)
     loader = None
     if ctx.kind == "simulated":
@@ -538,7 +589,7 @@ def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
         loader = LoadGenerator(base_url=ctx.base_url, model_id=ctx.model_id,
                                n_tenants=ctx.cfg["load"]["levels"][level], seed=seed)
         loader.start()
-    srv = new_server(ctx, defense, 0.0, key, calib)
+    srv = new_server(ctx, defense, 0.0, key, calib, fpr=fpr)
     reqs = benign_workload(ctx, seed, n_req, pcfg)
     gpu = GpuSampler() if ctx.kind == "real" else None
     m0 = scrape_prefix_metrics(ctx.base_url) if ctx.kind == "real" else None
@@ -561,11 +612,14 @@ def run_perf(ctx: Ctx, defense, level, seed, calib, n_req, w_req: JsonlWriter,
         loader.stop()
     ttfts = np.array([o[0] for o in out])
     for r, (ttft, rec) in zip(reqs, out):
-        w_req.write({"defense": defense, "level": level, "seed": seed, "tenant": r["tenant"],
+        w_req.write({"defense": defense, "level": level, "seed": seed, "fpr": fpr,
+                     "tenant": r["tenant"],
                      "sensitive": r["sensitive"], "ttft_ms": ttft, "action": rec["action"],
-                     "risk": rec["risk"], "decide_ms": rec["decide_ms"], "i": r["i"]})
+                     "risk": rec["risk"], "sus_level": rec.get("sus_level"),
+                     "decide_ms": rec["decide_ms"], "i": r["i"]})
     model_thr = n_req / max(1e-9, (ttfts.sum() / 1e3) / pcfg["concurrency"])
-    run = {"defense": defense, "level": level, "seed": seed, "n": n_req,
+    run = {"defense": defense, "level": level, "seed": seed, "fpr": fpr, "n": n_req,
+           "benign_docs": pcfg.get("benign_docs", "synthetic_tokens"),
            "concurrency": pcfg["concurrency"], "wall_s": round(wall, 3),
            "throughput_rps_wall": round(n_req / wall, 3),
            "throughput_rps_model": round(model_thr, 3),
@@ -621,7 +675,16 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true", help="ignore preflight failure (recorded)")
     ap.add_argument("--limit-trials", type=int, default=None)
+    ap.add_argument("--allow-dirty", action="store_true",
+                    help="run even if the git tree has uncommitted changes (recorded as git_dirty)")
     args = ap.parse_args()
+    # Issue #10 provenance: the 2026-11-18 run was started from a dirty tree, so the code
+    # that produced it was not pinned.  Refuse by default for real backends.
+    if (args.backend != "sim" and not args.dry_run and not args.allow_dirty
+            and _git("status", "--porcelain")):
+        sys.exit("[bench] git tree has uncommitted changes -- commit (and push) first so the run "
+                 "is pinned to a commit, or pass --allow-dirty (recorded in the manifest).\n"
+                 + _git("status", "--short"))
 
     cfg = yaml.safe_load(open(args.config))
     prof = cfg["profiles"][args.profile]
@@ -658,6 +721,14 @@ def main():
     manifest_path.write_text(json.dumps(manifest, indent=2, default=str))
     print(f"[bench] run dir: {run_dir}\n[bench] kind={ctx.kind} profile={args.profile} "
           f"risk_model={ctx.risk_name}")
+    if "perf" in set(args.groups.split(",")):
+        doc_problems = check_benign_documents(ctx, prof["seeds"])
+        manifest["benign_doc_check"] = {"benign_docs": cfg["perf"].get("benign_docs", "synthetic_tokens"),
+                                        "problems": doc_problems}
+        manifest_path.write_text(json.dumps(manifest, indent=2, default=str))
+        if doc_problems:
+            sys.exit("[bench] the content detector flags benign documents -- the perf phase would "
+                     "measure a workload artifact:\n  " + "\n  ".join(doc_problems))
 
     seeds, nv = prof["seeds"], prof["n_victims"]
     max_v = max(nv.values())
@@ -697,7 +768,7 @@ def main():
     # ---- oracle ------------------------------------------------------------
     if "oracle" in groups:
         done = {(r["defense"], r["seed"]) for r in W["oracle"].read()}
-        for d in cfg["perf"]["defenses"]:
+        for d in cfg.get("oracle_defenses", cfg["perf"]["defenses"]):
             for s in seeds:
                 if (d, s) in done:
                     continue
@@ -730,16 +801,20 @@ def main():
 
     # ---- perf ---------------------------------------------------------------
     if "perf" in groups:
-        done = {(r["defense"], r["level"], r["seed"]) for r in W["perf_runs"].read()}
+        done = {(r["defense"], r["level"], r["seed"], float(r.get("fpr", 0.0)))
+                for r in W["perf_runs"].read()}
         p = cfg["perf"]
-        for s in seeds:
-            for lvl in p["load_levels"]:
-                for d in p["defenses"]:
-                    if (d, lvl, s) in done:
-                        continue
-                    print(f"[bench] perf {d} {lvl} seed={s}")
-                    run_perf(ctx, d, lvl, s, calibs[s], prof["n_perf_requests"],
-                             W["perf"], W["perf_runs"])
+        jobs = [(d, lvl, s, 0.0) for s in seeds for lvl in p["load_levels"] for d in p["defenses"]]
+        # Issue #9: controlled false-positive sweep -> utility cost (benign workload)
+        fs = p.get("fpr_sweep") or {"defenses": [], "fpr": [], "levels": []}
+        jobs += [(d, lvl, s, float(x)) for s in seeds for lvl in fs["levels"]
+                 for d in fs["defenses"] for x in fs["fpr"]]
+        for d, lvl, s, x in jobs:
+            if (d, lvl, s, x) in done:
+                continue
+            print(f"[bench] perf {d} {lvl} seed={s}" + (f" fpr={x:g}" if x else ""))
+            run_perf(ctx, d, lvl, s, calibs[s], prof["n_perf_requests"],
+                     W["perf"], W["perf_runs"], fpr=x)
 
     manifest["status"] = "complete"
     manifest["finished_utc"] = datetime.datetime.now(datetime.timezone.utc).isoformat()

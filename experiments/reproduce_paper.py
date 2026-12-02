@@ -42,10 +42,12 @@ CORE = ["D0_no_defense", "D1_full_isolation", "D2_tenant_salt", "D3_binary_pii",
 SHORT = {"D0_no_defense": "D0", "D1_full_isolation": "D1", "D2_tenant_salt": "D2",
          "D3_binary_pii": "D3", "D4_risk_adaptive": "D4", "D5_risk_behavior": "D5",
          "AB2_content_confidence": "AB2", "AB3_behavior_only": "AB3",
-         "AB0_none": "AB0", "AB1_content_only": "AB1", "FULL_all_components": "FULL"}
+         "AB0_none": "AB0", "AB1_content_only": "AB1", "FULL_all_components": "FULL",
+         "P1_presidio_semantic": "P1"}
 COL = {"D0": "#d62728", "D1": "#7f7f7f", "D2": "#8c564b", "D3": "#ff7f0e", "D4": "#2ca02c",
        "D5": "#1f77b4", "AB2": "#9467bd", "AB3": "#17becf", "AB0": "#d62728",
-       "AB1": "#2ca02c", "FULL": "#1f77b4"}
+       "AB1": "#2ca02c", "FULL": "#1f77b4", "P1": "#bcbd22"}
+EXTRA = ["P1_presidio_semantic"]          # shown in Table IV / Fig 7 when present
 
 
 # ───────────────────────────── helpers ───────────────────────────────────────
@@ -58,16 +60,31 @@ class Ctx:
         self.alias = self.cfg["aliases"]
         self.made: list[str] = []
 
-    def cell(self, attack, defense, fnr=0.0, load="L0", run=None):
+    def cell(self, attack, defense, fnr=0.0, load="L0", run=None, think=0.0):
         from kv_attack.defended_serving import DEFENSES
         d = self.alias.get(defense, defense)
         if not DEFENSES[d].use_content:
             fnr = 0.0
         m = (run or self.primary)["metrics"]
-        return m["security"].get(f"{attack}|{d}|fnr={float(fnr)}|{load}")
+        return m["security"].get(f"{attack}|{d}|fnr={float(fnr)}|{load}"
+                                 + (f"|think={float(think):g}" if think else ""))
 
-    def perf(self, defense, level="L0"):
-        return self.m["perf"].get(f"{self.alias.get(defense, defense)}|{level}")
+    def perf(self, defense, level="L0", fpr=0.0, run=None):
+        m = (run or self.primary)["metrics"]
+        return m["perf"].get(M.perf_key(self.alias.get(defense, defense), level, fpr))
+
+    def defenses_shown(self):
+        return CORE + [d for d in EXTRA if self.cell("A2", d)]
+
+    def supp_cfg_value(self, key):
+        """Config block from the primary run, else from a merged supplementary run."""
+        for cfg in [self.cfg] + [s["manifest"]["config"] for s in self.primary.get("supplements", [])]:
+            if key == "perf":
+                if (cfg.get("perf") or {}).get("fpr_sweep"):
+                    return cfg["perf"]
+            elif cfg.get(key):
+                return cfg[key]
+        return None
 
 
 def ci(c):
@@ -279,7 +296,7 @@ def fig6(c):
 
 def pareto_points(c):
     pts, base = [], c.perf("D0_no_defense")
-    for d in CORE + ["AB2_content_confidence", "AB3_behavior_only"]:
+    for d in c.defenses_shown() + ["AB2_content_confidence", "AB3_behavior_only"]:
         cl, pf = c.cell("A2", d), c.perf(d)
         if cl and pf and base:
             pts.append({"d": d, "asr": cl["asr"], "ci": cl["wilson95"], "ovh": 100 * (pf["p50"] / base["p50"] - 1)})
@@ -381,7 +398,7 @@ def table3(c):
 
 def table4(c):
     rows = []
-    for d in CORE:
+    for d in c.defenses_shown():
         cl, pf, o = c.cell("A2", d), c.perf(d), c.m["oracle"].get(d)
         pv = c.m["paired_vs_D0"].get(f"A2|{d}|fnr=0.0|L0")
         ov = (pf or {}).get("overhead_vs_D0")
@@ -401,7 +418,73 @@ def table4(c):
                 "isolation frac", "decision ms"], rows,
                note="Security columns are MEASURED end-to-end against a live attack through the defended serving "
                     "layer (nothing derived). Performance columns: benign workload, load L0. Oracle columns: "
-                    "attacker-side probe phase.")
+                    "attacker-side probe phase. TTFT excludes the policy decision time, which is reported "
+                    "separately (decision ms). Cache hit = server-wide vLLM prefix-cache hit rate during the "
+                    "perf run (token-level counters). " + perf_source_note(c))
+
+
+def perf_source_note(c):
+    notes = c.m.get("merge_notes") or []
+    p = next(iter(c.m["perf"].values()), None)
+    docs = (p or {}).get("benign_docs")
+    s = f"Benign workload documents: {docs}."
+    if docs == "synthetic_tokens":
+        s += (" WARNING: with synthetic-token documents the content detector flags every benign request "
+              "(spaCy LOCATION on 'w12345' tokens), so D3/D4/D5/AB2 utility columns are not meaningful.")
+    return s + (" " + " ".join(notes) if notes else "")
+
+
+def table7(c):
+    """Issue #9: controlled false positives -> utility cost (benign workload, L0)."""
+    fs = (c.supp_cfg_value("perf") or {}).get("fpr_sweep")
+    if not fs:
+        return print("  -- table VII: no fpr_sweep in the data")
+    rows, base = [], c.perf("D0_no_defense")
+    for d in fs["defenses"]:
+        for x in [0.0] + list(fs["fpr"]):
+            pf = c.perf(d, "L0", fpr=x)
+            if not pf:
+                continue
+            ov = pf.get("overhead_vs_D0") or {}
+            rows.append((SHORT[d], x, f(pf["clean_isolation_rate"]), f(pf["isolation_fraction"]),
+                         f(pf["p50"], 0), f(pf["p95"], 0), f(pf["p99"], 0),
+                         f"{ov['p50_pct']:+.1f}%" if ov else "0", f(pf["throughput_rps_mean"]),
+                         f(pf["cache_hit_rate_mean"]), f(pf["decide_ms_mean"], 2)))
+    save_table(c, "table_VII_false_positive_cost", "Table VII - Detector false positives -> utility cost",
+               ["defense", "injected FPR", "clean requests isolated", "all requests isolated", "TTFT p50",
+                "p95", "p99", "p50 overhead vs D0", "throughput (req/s)", "cache hit", "decision ms"], rows,
+               note="Injected FPR reports a clean benign request as HIGH-risk PII (confidence 1.0) with the given "
+                    "probability, independently per request. Benign workload at load L0; D0 has no detector "
+                    f"(TTFT p50 {f(base['p50'], 0) if base else 'n/a'} ms).")
+
+
+def table8(c):
+    """Issue #8: does a slow attacker evade the behaviour detector?"""
+    lr = c.supp_cfg_value("low_rate")
+    if not lr:
+        return print("  -- table VIII: no low_rate cells in the data")
+    rows = []
+    for d in lr["defenses"]:
+        for think in (0.0, float(lr["attacker_think_s"])):
+            cl = c.cell("A2", d, think=think)
+            if not cl:
+                continue
+            rate = "fast (no wait)" if not think else f"{60.0 / think:g} req/min"
+            rows.append((SHORT[d], rate, f"{cl['k_exact']}/{cl['n']}", f(cl["asr"]), ci(cl),
+                         f(cl["behavior_alert_frac_trials"]), f(cl["first_nonshare_attacker_req_median"], 1),
+                         f(cl["attacker_request_isolated_frac"]), f(cl["queries"]["p50"], 0)))
+    base = c.cell("A2", "D0_no_defense")
+    ab3 = c.perf("AB3_behavior_only")
+    save_table(c, "table_VIII_low_rate_attacker", "Table VIII - Behaviour detection vs attacker probing rate",
+               ["defense", "attacker rate", "exact", "A2 ASR", "Wilson95", "trials with ALERT",
+                "median first restricted/isolated attacker request", "attacker requests isolated", "median Q"],
+               rows,
+               note=f"No-defense reference: A2 ASR {f(base['asr']) if base else 'n/a'} ({ci(base) if base else ''}). "
+                    "The slow attacker waits between requests on the defense's virtual clock (the detector sees "
+                    "the slow rate; no wall time is spent). Benign false-alarm cost of the behaviour detector "
+                    f"(AB3, benign workload L0): {f(ab3['clean_isolation_rate']) if ab3 else 'n/a'} of clean "
+                    f"requests restricted/isolated, ALERT on {f(ab3['benign_alert_rate']) if ab3 else 'n/a'} "
+                    "of benign requests.")
 
 
 def table5(c):
@@ -472,9 +555,20 @@ def acceptance(c: Ctx, figs_ok: bool):
         f"seeds={len(prof['seeds'])}")
     chk("Cross-backend comparison (>= 2 real backends)", True if len(c.runs) >= 2 else "partial",
         f"{len(c.runs)} run(s): {[r['manifest']['backend'] for r in c.runs]}")
+    sups = [s["manifest"] for s in c.primary.get("supplements", [])]
+    prim_ok = (not mf.get("git_dirty")) and bool(mf.get("command")) and bool(mf.get("server_flags"))
+    sup_ok = all((not s.get("git_dirty")) and bool(s.get("command")) and bool(s.get("server_flags"))
+                 for s in sups)
     chk("Reproducible provenance (clean git tree, command, server flags recorded)",
-        (not mf.get("git_dirty")) and bool(mf.get("command")) and bool(mf.get("server_flags")),
-        f"dirty={mf.get('git_dirty')} flags={'yes' if mf.get('server_flags') else 'NO'}")
+        True if prim_ok and sup_ok else ("partial" if sups and sup_ok else False),
+        f"primary {mf['run_id']}: dirty={mf.get('git_dirty')} git={str(mf.get('git_commit'))[:8]} "
+        f"flags={'yes' if mf.get('server_flags') else 'NO'}"
+        + "".join(f"; supplement {s['run_id']}: dirty={s.get('git_dirty')} git={str(s.get('git_commit'))[:8]}"
+                  for s in sups))
+    if sups:
+        perf_docs = next(iter(m["perf"].values()), {}).get("benign_docs")
+        chk("Benign perf workload is PII-free (utility columns meaningful)", perf_docs == "realistic",
+            f"benign_docs={perf_docs}")
     chk("Figures 1-8 and Tables I-VI generated", figs_ok, f"{len(c.made)} files")
     md = ("# Issue #10 acceptance report\n\n" + ("**SIMULATED RUN - not evidence.**\n\n" if c.sim else "")
           + "| criterion | status | detail |\n|---|---|---|\n" + "".join(f"| {a} | **{b}** | {d} |\n" for a, b, d in checks))
@@ -499,17 +593,28 @@ def main():
     ap.add_argument("--results-root", default=str(ROOT / "experiments" / "results" / "final"))
     ap.add_argument("--out", default=None)
     ap.add_argument("--allow-simulated", action="store_true")
+    ap.add_argument("--supplement", action="append", default=[],
+                    help="supplementary run dir of the SAME backend (merged into that backend's run; "
+                         "its perf phase replaces the primary's)")
     a = ap.parse_args()
 
     dirs = [Path(x) for x in a.run_dir] if a.run_dir else find_real_runs(Path(a.results_root))
     if not dirs:
         sys.exit("No complete REAL run found under " + a.results_root + "\nRun experiments/run_final_benchmark.py "
                  "against vLLM/SGLang first (see docs/paper/ISSUE10_REPRODUCE.md).")
+    sup_by_backend: dict = {}
+    for s in a.supplement:
+        b = json.loads((Path(s) / "manifest.json").read_text())["backend"]
+        sup_by_backend.setdefault(b, []).append(Path(s))
     runs = []
     for d in dirs:
-        r = M.load_run(d)
-        r["metrics"] = M.compute(d)
+        sups = sup_by_backend.pop(json.loads((Path(d) / "manifest.json").read_text())["backend"], [])
+        r = M.merge_supplements(M.load_run(d), sups)
+        r["metrics"] = M.compute(d, sups)
+        r["supplement_dirs"] = sups
         runs.append(r)
+    if sup_by_backend:
+        sys.exit(f"--supplement given for a backend with no primary run: {list(sup_by_backend)}")
     sim = any(r["manifest"]["backend_kind"] != "real" for r in runs)
     if sim and not a.allow_simulated:
         sys.exit("Refusing SIMULATED run(s) as paper evidence. Use --allow-simulated for a pipeline check.")
@@ -517,14 +622,18 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     c = Ctx(runs, out, sim)
     print(f"Runs: {[str(d) for d in dirs]}\nOutput: {out}\n\nFigures / tables")
-    for fn in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, table1, table2, table3, table4, table5, table6):
+    for fn in (fig1, fig2, fig3, fig4, fig5, fig6, fig7, fig8, table1, table2, table3, table4, table5, table6,
+               table7, table8):
         fn(c)
     prefixes = ("fig1", "fig2", "fig3", "fig4", "fig5", "fig6", "fig7", "fig8", "table_I_", "table_II_",
                 "table_III_", "table_IV_", "table_V_", "table_VI_")
     figs_ok = all(any(x.startswith(p) for x in c.made) for p in prefixes)
     sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.exists() else None  # noqa: E731
-    prov = {"runs": [{"dir": str(d), "manifest_sha256": sha(d / "manifest.json"), "trials_sha256": sha(d / "trials.jsonl"),
-                      "oracle_sha256": sha(d / "oracle.jsonl"), "perf_sha256": sha(d / "perf.jsonl")} for d in dirs],
+    all_dirs = list(dirs) + [s for r in runs for s in r["supplement_dirs"]]
+    prov = {"runs": [{"dir": str(d).replace("\\", "/"), "manifest_sha256": sha(d / "manifest.json"),
+                      "trials_sha256": sha(d / "trials.jsonl"), "oracle_sha256": sha(d / "oracle.jsonl"),
+                      "perf_sha256": sha(d / "perf.jsonl")} for d in all_dirs],
+            "merge_notes": {r["manifest"]["run_id"]: r["metrics"].get("merge_notes", []) for r in runs},
             "simulated": sim, "command": " ".join(sys.argv),
             "reproduce_git": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
                                             text=True).stdout.strip() or None}

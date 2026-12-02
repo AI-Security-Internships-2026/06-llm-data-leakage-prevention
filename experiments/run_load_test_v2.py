@@ -64,7 +64,21 @@ def _parse_args():
     p.add_argument("--load-level", choices=list(LOAD_LEVELS.keys()) + ["all"], default="all")
     p.add_argument("--n-calib",    type=int, default=50)
     p.add_argument("--output-dir", default="experiments/results")
+    p.add_argument("--run-id",     default=None,
+                   help="resume an interrupted run (completed levels are skipped)")
+    p.add_argument("--allow-dirty", action="store_true",
+                   help="run even if the git tree has uncommitted changes (recorded)")
     return p.parse_args()
+
+
+def _level_seed(seed: int, level_name: str) -> int:
+    """Deterministic per-level victim seed.  Fixed 2026-12-02: this used Python's hash(),
+    which is randomised per process, so victim sets were not reproducible between runs."""
+    import zlib
+    return seed + zlib.crc32(level_name.encode()) % 10000
+
+
+_PROVENANCE: dict = {}
 
 
 def _wilson_ci(k: int, n: int) -> tuple[float, float]:
@@ -116,6 +130,7 @@ def _incremental_save(args, run_id: str, all_levels: list[dict]) -> Path:
         "n_levels_done" : len(all_levels),
         "levels"        : all_levels,
         "timestamp"     : datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "provenance"    : _PROVENANCE,
     }
 
     tmp_path = out_path.with_suffix(".tmp.json")
@@ -182,10 +197,19 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
         n_tenants=n_tenants, seed=args.seed,
     )
 
+    sys.path.insert(0, str(_REPO / "experiments"))
+    from run_final_benchmark import GpuSampler, scrape_prefix_metrics
+    raw_probe_log = Path(args.output_dir) / f"{run_id}.raw_probes_{level_name}.jsonl"
+    open(raw_probe_log, "w").close()
+    gpu = GpuSampler()
+    m_before = scrape_prefix_metrics(args.base_url)
+    t_level0 = time.time()
+    gpu.start()
+
     with loader:
         # Seed victims for THIS load level (fresh seed offset per level so
         # levels don't reuse identical cached prompts from a previous level)
-        level_seed = args.seed + hash(level_name) % 10000
+        level_seed = _level_seed(args.seed, level_name)
         victims = seed_victims_two_stage(
             client=client, tokenizer=tokenizer, system_prefix=system_prefix,
             n_victims=args.n_victims, seed=level_seed,
@@ -227,12 +251,21 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
         else:
             auc_real = tpr1_real = tpr5_real = None
 
+        s1_ttfts = calib.get("s1_hit_ttfts_ms", [])
+        _pct = lambda xs, q: round(float(np.percentile(xs, q)), 1) if xs else None  # noqa: E731
         oracle = {
-            "hit_p50_ms"     : round(calib.get("hit_mean_ms", 0), 1),
+            # Fixed 2026-12-02: the *_p50_ms fields used to hold the MEAN; they are now true
+            # medians, and the means are kept under *_mean_ms.
+            "hit_mean_ms"    : round(calib.get("hit_mean_ms", 0), 1),
+            "s1_hit_mean_ms" : round(calib.get("s1_hit_mean_ms", 0), 1),
+            "miss_mean_ms"   : round(calib.get("miss_mean_ms", 0), 1),
+            "hit_p50_ms"     : _pct(hit_ttfts, 50),
             "hit_p95_ms"     : round(float(np.percentile(hit_ttfts, 95)), 1) if hit_ttfts else None,
             "hit_p99_ms"     : round(float(np.percentile(hit_ttfts, 99)), 1) if hit_ttfts else None,
-            "s1_hit_p50_ms"  : round(calib.get("s1_hit_mean_ms", 0), 1),
-            "miss_p50_ms"    : round(calib.get("miss_mean_ms", 0), 1),
+            "s1_hit_p50_ms"  : _pct(s1_ttfts, 50),
+            "s1_hit_p95_ms"  : _pct(s1_ttfts, 95),
+            "s1_hit_p99_ms"  : _pct(s1_ttfts, 99),
+            "miss_p50_ms"    : _pct(miss_ttfts, 50),
             "miss_p95_ms"    : round(float(np.percentile(miss_ttfts, 95)), 1) if miss_ttfts else None,
             "miss_p99_ms"    : round(float(np.percentile(miss_ttfts, 99)), 1) if miss_ttfts else None,
             "t1_threshold_ms": round(t1_ms, 1),
@@ -257,10 +290,17 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
         for i, vr in enumerate(victims):
             print(f"[load_test] {level_name}: attacking victim {i+1}/{len(victims)}...")
             evict_cache_two_stage(backend, system_prefix, tokenizer)
+            # Fixed 2026-12-02: the eviction flood also evicts THIS victim's blocks, and the
+            # reconstructor only re-seeds at probe 4, 8, ...  The victim's own request is
+            # replayed here so the attack starts against a seeded cache (victim traffic, not
+            # an attacker query; not counted in the attacker's query cost).
+            backend.measure_ttft(vr["prompt"])
+            t_v0 = time.time()
             r = reconstruct_victim_two_stage(
                 backend=backend, tokenizer=tokenizer, system_prefix=system_prefix,
                 t1_ms=t1_ms, t2_ms=t2_ms, victim_record=vr,
                 candidate_seed=level_seed * 1000 + i,
+                raw_probe_log_path=str(raw_probe_log), run_id=f"{run_id}-{level_name}",
             )
             results.append({
                 "victim_id"        : vr["victim_id"],
@@ -268,6 +308,7 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
                 "total_api_calls"  : r.total_api_calls,
                 "stage1_api_calls" : r.stage1_api_calls,
                 "stage2_api_calls" : r.stage2_api_calls,
+                "wall_s"           : round(time.time() - t_v0, 3),
             })
             # ── per-victim checkpoint ─────────────────────────────────────
             if run_id:
@@ -293,14 +334,23 @@ def _run_real_load_level(level_name: str, n_tenants: int, args,
               f"[{lo:.3f},{hi:.3f}]  median_q={attack_summary['median_api_calls']:.0f}")
 
     loader_stats = loader._aggregate_stats()
+    gpu_summary = gpu.stop()
+    m_after = scrape_prefix_metrics(args.base_url)
 
     return {
         "level"       : level_name,
         "n_tenants"   : n_tenants,
+        "level_seed"  : level_seed,
         "oracle"      : oracle,
         "attack"      : attack_summary,
         "loader_stats": loader_stats,
         "raw_results" : results,
+        "raw_probe_log": raw_probe_log.name,
+        "calibration_samples_ms": {"hit": hit_ttfts, "s1_hit": s1_ttfts, "miss": miss_ttfts},
+        "level_wall_s": round(time.time() - t_level0, 1),
+        "gpu": gpu_summary,
+        "vllm_prefix_metrics_before": m_before,
+        "vllm_prefix_metrics_after": m_after,
     }
 
 
@@ -312,7 +362,7 @@ def _run_mock_load_level(level_name: str, n_tenants: int, args) -> dict:
     from kv_attack import FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS
     from datetime import date, timedelta
 
-    rng = random.Random(args.seed + hash(level_name) % 10000)
+    rng = random.Random(_level_seed(args.seed, level_name))
     noise_factor = 1.0 + (n_tenants / 10.0)
 
     print(f"\n{'─'*55}")
@@ -492,17 +542,31 @@ def _generate_figures(payload: dict, fig_dir: Path) -> None:
 
 
 def main():
+    global _PROVENANCE
     args = _parse_args()
     os.makedirs(args.output_dir, exist_ok=True)
+    sys.path.insert(0, str(_REPO / "experiments" / "analysis"))
+    from provenance import run_provenance
+    _PROVENANCE = run_provenance({"n_calib": args.n_calib, "n_victims": args.n_victims})
+    if args.backend == "vllm" and _PROVENANCE.get("git_dirty") and not args.allow_dirty:
+        sys.exit("[load_test] git tree has uncommitted changes -- commit first (or --allow-dirty)")
 
     levels_to_run = list(LOAD_LEVELS.keys()) if args.load_level == "all" else [args.load_level]
-    run_id = f"load-test-{datetime.date.today()}-{uuid.uuid4().hex[:8]}"
+    run_id = args.run_id or f"load-test-{datetime.date.today()}-{uuid.uuid4().hex[:8]}"
 
     all_levels = []
+    main_json = Path(args.output_dir) / f"{run_id}.json"
+    if args.run_id and main_json.exists():
+        all_levels = json.loads(main_json.read_text())["levels"]
+        print(f"[load_test] resuming {run_id}: levels already complete: "
+              f"{[l['level'] for l in all_levels]}")
+    done_levels = {l["level"] for l in all_levels}
     for level_name in levels_to_run:
         n_tenants = LOAD_LEVELS[level_name]
+        if level_name in done_levels:
+            continue
 
-        # ── checkpoint resume: skip fully-completed levels ────────────────
+        # ── checkpoint resume (legacy fallback): skip fully-completed levels ──
         ckpt_path = Path(args.output_dir) / f"{run_id}.ckpt_{level_name}.json"
         if ckpt_path.exists():
             with open(ckpt_path) as fh:
@@ -544,7 +608,10 @@ def main():
     with open(out_path) as fh:
         payload = json.load(fh)
     print(f"\n[load_test] Final results → {out_path}")
-    _generate_figures(payload, Path(args.output_dir).parent / "figures")
+    # Figures/tables are generated from the raw files by a separate script (2026-12-02),
+    # so they can be regenerated at any time from what is committed:
+    print(f"[load_test] Generate Issue #5 figures/tables with:\n"
+          f"    python experiments/regen_issue5_from_raw.py {out_path}")
 
 
 if __name__ == "__main__":
