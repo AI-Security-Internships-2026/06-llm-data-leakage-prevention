@@ -21,10 +21,10 @@ git pull
 git status            # must say "working tree clean" - the scripts refuse a dirty tree
 ```
 
-vLLM must be running exactly as for run `vllm-20261118-183558-892f4bdf`:
+vLLM server for the re-runs (shared GPU: memory capped at 35%; the 2026-11-18 run used the vLLM default of 0.9 -- recorded as a testbed difference):
 
 ```bash
-vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001
+vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35
 ```
 
 Pass the exact command you used as `--server-flags` (it is stored in the manifest).
@@ -44,7 +44,7 @@ python experiments/run_final_benchmark.py --backend sim --config configs/final_b
 python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 \
     --config configs/final_benchmark_g1.yaml --profile smoke --groups oracle,security \
     --limit-trials 3 --out-root /tmp/smoke-real \
-    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16"
+    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35"
 ```
 
 Both must finish with `[bench] DONE`. The first real call to P1 downloads
@@ -55,7 +55,7 @@ Both must finish with `[bench] DONE`. The first real call to P1 downloads
 ```bash
 python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 \
     --config configs/final_benchmark_g1.yaml --profile standard \
-    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16"
+    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35"
 ```
 
 Before any GPU work it checks that the content detector rates every benign document LOW
@@ -84,13 +84,17 @@ python experiments/regen_issue5_from_raw.py experiments/results/<load-test-...>.
 ```bash
 python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 \
     --config configs/linear_baseline_g4.yaml --profile standard --groups oracle,security \
-    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16"
+    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35"
 ```
 
 ## 5. G3 (SGLang, Issue #10 cross-backend)
 
-Stop vLLM first (one server on the GPU at a time), start SGLang with the same model on port 8002,
-and record its exact launch command.
+Stop vLLM first (one server on the GPU at a time), start SGLang with the same model on port 8002
+and the same memory cap, and record its exact launch command, e.g.
+
+```bash
+python -m sglang.launch_server --model-path deepseek-ai/DeepSeek-R1-Distill-Llama-8B --port 8002 --mem-fraction-static 0.35
+```
 
 ```bash
 python experiments/run_final_benchmark.py --backend sglang --config configs/final_benchmark_v2.yaml \
