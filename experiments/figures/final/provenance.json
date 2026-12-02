@@ -6,9 +6,22 @@
       "trials_sha256": "c7b272aab32860619f50f1f0c2ea68780f9fdeb99ce65e0fde0ff2ef64b7bd8d",
       "oracle_sha256": "2bf34baa4e7f7609f5672f47d05540585b84a84500e0f1b2e077bde1c434d29a",
       "perf_sha256": "53f603a86cf716e8aedd6faf692099b53a7ce12b2e2ebf3d25703d63faa8d03f"
+    },
+    {
+      "dir": "experiments/results/final/vllm-20261202-060531-17b69102",
+      "manifest_sha256": "5ed19164d27ed59d5dde82b12694f078ccdf8c9ecf308c8feaa43029f77d0565",
+      "trials_sha256": "72033c324f176ea5af0849a5bf977e4c236c6ecd2d6d205229b33bf4af025055",
+      "oracle_sha256": "c6dcda9d93a53a4a815cfa6326f55afdedbdf8e281790c38e4c4f08752e3707e",
+      "perf_sha256": "04bb5067cc1f3c4e10e391d5dc1e328549265e65e10bf75b87312706e126e5ff"
     }
   ],
+  "merge_notes": {
+    "vllm-20261118-183558-892f4bdf": [
+      "perf phase taken from vllm-20261202-060531-17b69102 (benign_docs=realistic); primary perf discarded (benign_docs=synthetic_tokens)",
+      "merged supplement vllm-20261202-060531-17b69102: 54 trials, git 1c3dabd9 dirty=False"
+    ]
+  },
   "simulated": false,
-  "command": "experiments/reproduce_paper.py --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf",
-  "reproduce_git": "5bc82683a34a4e73ad8bf6993f9969961b12f915"
+  "command": "experiments/reproduce_paper.py --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf --supplement experiments/results/final/vllm-20261202-060531-17b69102",
+  "reproduce_git": "bdb7727f8c69df87eeb74700630870a488eee0a1"
 }
