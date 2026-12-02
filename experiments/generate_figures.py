@@ -111,6 +111,32 @@ same_tb = {a: [t for t in trials.values() if t["attack"] == a and t["defense"] =
                and t["load"] == "L0" and float(t["fnr"]) == 0.0] for a in ("A0", "A1", "A2")}
 final_manifest = json.loads((FINAL_RUN / "manifest.json").read_text())
 
+
+def _find_g4():
+    """Completed REAL run of configs/linear_baseline_g4.yaml (A1 vs A2 on the same 30 victims),
+    if one has been committed.  Newest wins."""
+    best = None
+    for mp in sorted((RES / "final").glob("*/manifest.json")):
+        m = json.loads(mp.read_text())
+        if (m.get("backend_kind") == "real" and m.get("status") == "complete"
+                and str(m.get("config_path", "")).replace("\\", "/").endswith("linear_baseline_g4.yaml")):
+            best = mp.parent
+    return best
+
+
+G4_RUN = _find_g4()
+g4 = None
+if G4_RUN:
+    _t = {}
+    for ln in (G4_RUN / "trials.jsonl").read_text().splitlines():
+        t = json.loads(ln)
+        if not t.get("error"):
+            _t[t["trial_key"]] = t
+    g4 = {a: [t for t in _t.values() if t["attack"] == a and t["defense"] == "D0_no_defense"]
+          for a in ("A1", "A2")}
+    print(f"[generate_figures] same-setup baseline run found: {G4_RUN.name} "
+          f"(A1 n={len(g4['A1'])}, A2 n={len(g4['A2'])})")
+
 calib = rerun["calibration"]
 T1, T2 = calib["t1_threshold_ms"], calib["t2_threshold_ms"]
 states = rp.labelled_ttfts(byv, rebuilt)
@@ -204,12 +230,30 @@ def attacks():
                          [t["attack_time_model_s"] for t in ts], "sum of attacker TTFTs",
                          f"final/{FINAL_RUN.name}/trials.jsonl (D0, L0, seeds "
                          f"{sorted({t['seed'] for t in ts})})"))
+    g4_note = ""
+    if g4:
+        g4m = json.loads((G4_RUN / "manifest.json").read_text())
+        for a, lab in (("A2", "A2 two-stage"), ("A1", "A1 linear scan, early exit")):
+            ts = g4[a]
+            rows.insert(1 if a == "A2" else 2, _row(
+                f"{lab} - same-setup baseline run (n={len(ts)})", len(ts),
+                sum(t["exact_match"] for t in ts), [t["total_api_calls"] for t in ts],
+                [t["attack_time_model_s"] for t in ts], "sum of attacker TTFTs",
+                f"final/{G4_RUN.name}/trials.jsonl (seeds {sorted({t['seed'] for t in ts})})"))
+        q2 = [t["total_api_calls"] for t in g4["A2"]]
+        q1 = [t["total_api_calls"] for t in g4["A1"]]
+        g4_note = f"""
+
+**Main same-setup comparison (run `{G4_RUN.name}`).** A1 and A2 attacked the SAME {len(q1)} victims
+(same seeds), same model, template and server (`{g4m.get('server_flags')}`), no defense. Median
+queries {np.median(q2):.0f} (A2) vs {np.median(q1):.0f} (A1); EERQ = H0/mean(Q) {H0/np.mean(q2):.4f} vs
+{H0/np.mean(q1):.4f} bits/query, i.e. A2 is {np.mean(q1)/np.mean(q2):.1f}x more query-efficient."""
     h = list(rows[0])
     a2 = same_tb["A2"]
     a1 = same_tb["A1"]
-    note = f"""
+    note = g4_note + f"""
 
-**Same-setup comparison.** The last three rows come from one run
+**Same-testbed benchmark rows.** The last three rows come from one run
 (`{FINAL_RUN.name}`): same model (`{final_manifest['config']['model_id']}`), same
 two-stage template, same vLLM server and flags (`{final_manifest['server_flags']}`), same victims per
 seed. On this testbed the two-stage attack needs a median of {np.median([t['total_api_calls'] for t in a2]):.0f}
@@ -239,6 +283,9 @@ the raw logs.
               ("A2 two-stage (same testbed)", [t["total_api_calls"] for t in a2], "#1f77b4", "--"),
               ("A1 linear, early exit (same testbed)", [t["total_api_calls"] for t in a1], "#ff7f0e", "-."),
               ("A0 exhaustive (same testbed)", [t["total_api_calls"] for t in same_tb["A0"]], "#d62728", ":")]
+    if g4:
+        series += [("A2 two-stage (baseline run, same victims)", [t["total_api_calls"] for t in g4["A2"]], "#17becf", "-"),
+                   ("A1 linear (baseline run, same victims)", [t["total_api_calls"] for t in g4["A1"]], "#9467bd", "-")]
     fig, ax = plt.subplots(figsize=(7.5, 4.5))
     for lab, xs, c, ls in series:
         x, y = _ecdf(xs)
@@ -263,7 +310,10 @@ the raw logs.
             ("A1 linear\nsame testbed", sum(t["exact_match"] for t in a1), len(a1), "#ff7f0e"),
             ("A0 exhaustive\nsame testbed", sum(t["exact_match"] for t in same_tb["A0"]),
              len(same_tb["A0"]), "#d62728")]
-    fig, ax = plt.subplots(figsize=(8, 4.5))
+    if g4:
+        bars += [("A2 two-stage\nbaseline run", sum(t["exact_match"] for t in g4["A2"]), len(g4["A2"]), "#17becf"),
+                 ("A1 linear\nbaseline run", sum(t["exact_match"] for t in g4["A1"]), len(g4["A1"]), "#9467bd")]
+    fig, ax = plt.subplots(figsize=(8 + (2 if g4 else 0), 4.5))
     out = []
     for i, (lab, k, n, c) in enumerate(bars):
         r = rp.recovery(k, n)
@@ -390,7 +440,8 @@ if __name__ == "__main__":
     prov = {
         "generated_by": "experiments/generate_figures.py",
         "inputs": {str(p.relative_to(ROOT)).replace("\\", "/"): rp.sha256(p)
-                   for p in (RERUN, RERUN_RAW, EARLIER, FINAL_TRIALS, FINAL_RUN / "manifest.json")},
+                   for p in (RERUN, RERUN_RAW, EARLIER, FINAL_TRIALS, FINAL_RUN / "manifest.json")
+                   + ((G4_RUN / "trials.jsonl", G4_RUN / "manifest.json") if G4_RUN else ())},
         "attack_constants": K,
         "raw_to_summary_check": {"victims": len(rebuilt), "mismatches": problems,
                                  "fields": ["stage1_api_calls", "stage2_api_calls",

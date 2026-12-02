@@ -30,8 +30,12 @@ vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --bl
 Pass the exact command you used as `--server-flags` (it is stored in the manifest).
 No other jobs should use the GPU during a run (they change TTFT).
 
-Long runs: start them with `nohup ... > logs/<name>.log 2>&1 &` so they survive an SSH
-disconnect (`mkdir -p logs` first; `logs/` is git-ignored). Check with `tail -f logs/<name>.log`.
+Long runs: run them inside `tmux` (window 0 = vLLM server, window 1 = experiments) so they
+survive an SSH disconnect, and append `2>&1 | tee logs/<name>.log` (`mkdir -p logs` first;
+`logs/` is git-ignored). Prefix commands with `PYTHONUNBUFFERED=1` so the log updates live.
+On the GB10, if vLLM fails at start with "CUDA error: out of memory" while `free -h` shows a large
+buff/cache, drop the file cache first: `sudo sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches'`.
+Do not `git pull` on the server while a run is in progress.
 
 ## 1. Smoke tests (minutes; outputs go to /tmp and are NOT committed)
 
@@ -73,8 +77,8 @@ python experiments/reproduce_paper.py \
 ## 3. G2 (load sweep, Issue #5)
 
 ```bash
-python experiments/run_load_test_v2.py --backend vllm --base-url http://localhost:8001/v1 \
-    --n-victims 30 --n-calib 50 --seed 42 --load-level all
+PYTHONUNBUFFERED=1 python experiments/run_load_test_v2.py --backend vllm --base-url http://localhost:8001/v1 \
+    --n-victims 30 --n-calib 50 --seed 42 --load-level all 2>&1 | tee logs/g2.log
 # resume: add --run-id <load-test-...> (printed at start; completed levels are skipped)
 python experiments/regen_issue5_from_raw.py experiments/results/<load-test-...>.json
 ```
@@ -82,9 +86,10 @@ python experiments/regen_issue5_from_raw.py experiments/results/<load-test-...>.
 ## 4. G4 (same-setup baseline, Issue #2)
 
 ```bash
-python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 \
+PYTHONUNBUFFERED=1 python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 \
     --config configs/linear_baseline_g4.yaml --profile standard --groups oracle,security \
-    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35"
+    --server-flags "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35" \
+    2>&1 | tee logs/g4.log
 ```
 
 ## 5. G3 (SGLang, Issue #10 cross-backend)
@@ -99,9 +104,9 @@ python -m sglang.launch_server --model-path deepseek-ai/DeepSeek-R1-Distill-Llam
 ```bash
 python experiments/run_final_benchmark.py --backend sglang --config configs/final_benchmark_v2.yaml \
     --profile reduced --dry-run          # time estimate
-python experiments/run_final_benchmark.py --backend sglang --base-url http://localhost:8002/v1 \
+PYTHONUNBUFFERED=1 python experiments/run_final_benchmark.py --backend sglang --base-url http://localhost:8002/v1 \
     --config configs/final_benchmark_v2.yaml --profile reduced \
-    --server-flags "<exact SGLang launch command>"
+    --server-flags "<exact SGLang launch command>" 2>&1 | tee logs/g3.log
 python experiments/reproduce_paper.py \
     --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf \
     --supplement experiments/results/final/<G1 run dir> \
