@@ -199,7 +199,7 @@ def main():
     # Table 2: natural errors by category
     nat = json.loads(Path(a.natural).read_text())
     rows2 = []
-    for cat, sup in (("MEDICAL", "partial: Presidio PERSON + project keyword list for ~20 conditions"),
+    for cat, sup in (("MEDICAL", "partial: Presidio PERSON + a keyword list of ~20 medical conditions"),
                      ("ENTERPRISE_CONFIDENTIAL", "not supported: no recogniser for project/deal content")):
         v = nat[cat]
         rows2.append((cat, sup, v["n"], f"{v['overall_recall']:.2f}", f"{v['overall_fnr']:.2f}",
