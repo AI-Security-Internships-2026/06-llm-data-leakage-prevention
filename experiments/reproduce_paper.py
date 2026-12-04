@@ -307,15 +307,23 @@ def fig7(c):
     pts = pareto_points(c)
     if not pts:
         return print("  -- fig7: missing security/perf pairs")
-    fig, ax = plt.subplots(figsize=(6.6, 4.6))
-    for p in pts:
+    fig, ax = plt.subplots(figsize=(7.2, 4.8))
+    dom = lambda q, p: q["ovh"] <= p["ovh"] and q["asr"] <= p["asr"] and (q["ovh"] < p["ovh"] or q["asr"] < p["asr"])  # noqa: E731
+    front = {p["d"] for p in pts if not any(dom(q, p) for q in pts if q is not p)}
+    placed: list = []
+    for p in sorted(pts, key=lambda p: p["ovh"]):
         ax.errorbar(p["ovh"], p["asr"],
                     yerr=[[max(0, p["asr"] - p["ci"][0])], [max(0, p["ci"][1] - p["asr"])]],
-                    fmt="o", ms=9, color=COL[SHORT[p["d"]]], capsize=3)
-        ax.annotate(SHORT[p["d"]], (p["ovh"], p["asr"]), xytext=(6, 6), textcoords="offset points")
-    dom = lambda q, p: q["ovh"] <= p["ovh"] and q["asr"] <= p["asr"] and (q["ovh"] < p["ovh"] or q["asr"] < p["asr"])  # noqa: E731
-    front = sorted([p for p in pts if not any(dom(q, p) for q in pts if q is not p)], key=lambda p: p["ovh"])
-    ax.step([p["ovh"] for p in front], [p["asr"] for p in front], where="post", color="k", lw=1, alpha=.5)
+                    fmt="o", ms=9, color=COL[SHORT[p["d"]]], capsize=3, elinewidth=1, alpha=.9,
+                    markeredgecolor="k" if p["d"] in front else COL[SHORT[p["d"]]])
+        # stagger labels of points that sit close together so they stay readable
+        near = sum(1 for (x, y) in placed if abs(x - p["ovh"]) < 25 and abs(y - p["asr"]) < 0.08)
+        placed.append((p["ovh"], p["asr"]))
+        ax.annotate(f"{SHORT[p['d']]} ({p['ovh']:+.0f}%)", (p["ovh"], p["asr"]),
+                    xytext=(6, 8 + 14 * near), textcoords="offset points", fontsize=8,
+                    arrowprops=dict(arrowstyle="-", lw=0.5, color="#888") if near else None)
+    ax.text(0.99, 0.97, "black outline = Pareto-optimal (no other point is both cheaper and leaks less)",
+            transform=ax.transAxes, ha="right", va="top", fontsize=7, color="#444")
     ax.set_xlabel("benign TTFT p50 overhead vs D0 (%)  [measured]")
     ax.set_ylabel("residual leakage: A2 ASR  [measured]")
     ax.set_title("Fig 7  Security-performance Pareto (all points empirical, same testbed)\nbottom-left is better")
