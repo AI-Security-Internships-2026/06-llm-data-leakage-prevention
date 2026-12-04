@@ -1,0 +1,81 @@
+{
+  "run": "vllm-20261202-060531-17b69102",
+  "counts": {
+    "D3_binary_pii|ground truth|clean": {
+      "SHARE": 628
+    },
+    "D3_binary_pii|ground truth|sensitive": {
+      "ISOLATE": 272
+    },
+    "D4_risk_adaptive|ground truth|clean": {
+      "SHARE": 628
+    },
+    "D4_risk_adaptive|ground truth|sensitive": {
+      "ISOLATE": 272
+    },
+    "AB2_content_confidence|ground truth|clean": {
+      "SHARE": 628
+    },
+    "AB2_content_confidence|ground truth|sensitive": {
+      "ISOLATE": 272
+    },
+    "D5_risk_behavior|ground truth|clean": {
+      "SHARE": 31,
+      "ISOLATE": 285,
+      "RESTRICT": 312
+    },
+    "D5_risk_behavior|ground truth|sensitive": {
+      "ISOLATE": 272
+    },
+    "AB3_behavior_only|ground truth|clean": {
+      "SHARE": 32,
+      "ISOLATE": 172,
+      "RESTRICT": 424
+    },
+    "AB3_behavior_only|ground truth|sensitive": {
+      "SHARE": 13,
+      "RESTRICT": 179,
+      "ISOLATE": 80
+    },
+    "P1_presidio_semantic|ground truth|clean": {
+      "ISOLATE": 628
+    },
+    "P1_presidio_semantic|ground truth|sensitive": {
+      "ISOLATE": 272
+    },
+    "D3_binary_pii|detected risk level|LOW": {
+      "SHARE": 628
+    },
+    "D3_binary_pii|detected risk level|HIGH": {
+      "ISOLATE": 272
+    },
+    "D4_risk_adaptive|detected risk level|LOW": {
+      "SHARE": 628
+    },
+    "D4_risk_adaptive|detected risk level|HIGH": {
+      "ISOLATE": 272
+    },
+    "AB2_content_confidence|detected risk level|LOW": {
+      "SHARE": 628
+    },
+    "AB2_content_confidence|detected risk level|HIGH": {
+      "ISOLATE": 272
+    },
+    "D5_risk_behavior|detected risk level|LOW": {
+      "SHARE": 31,
+      "ISOLATE": 285,
+      "RESTRICT": 312
+    },
+    "D5_risk_behavior|detected risk level|HIGH": {
+      "ISOLATE": 272
+    },
+    "AB3_behavior_only|detected risk level|LOW": {
+      "SHARE": 45,
+      "ISOLATE": 252,
+      "RESTRICT": 603
+    },
+    "P1_presidio_semantic|detected risk level|HIGH": {
+      "ISOLATE": 900
+    }
+  }
+}

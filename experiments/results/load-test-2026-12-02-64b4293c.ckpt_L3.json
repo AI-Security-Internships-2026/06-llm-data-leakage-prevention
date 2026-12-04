@@ -1,0 +1,274 @@
+{
+  "run_id": "load-test-2026-12-02-64b4293c",
+  "level": "L3",
+  "n_victims_total": 30,
+  "n_victims_done": 30,
+  "oracle": {
+    "hit_mean_ms": 199.7,
+    "s1_hit_mean_ms": 343.0,
+    "miss_mean_ms": 829.8,
+    "hit_p50_ms": 199.6,
+    "hit_p95_ms": 210.0,
+    "hit_p99_ms": 214.4,
+    "s1_hit_p50_ms": 341.6,
+    "s1_hit_p95_ms": 377.9,
+    "s1_hit_p99_ms": 381.5,
+    "miss_p50_ms": 827.4,
+    "miss_p95_ms": 858.1,
+    "miss_p99_ms": 867.8,
+    "t1_threshold_ms": 584.8,
+    "t2_threshold_ms": 268.7,
+    "ks_hit_vs_miss_p": 1.9823306042836678e-29,
+    "ks_s1hit_vs_miss_p": 1.9823306042836678e-29,
+    "ks_hit_vs_s1hit_p": 1.9823306042836678e-29,
+    "intermediate_feasible": true,
+    "roc_auc": 1.0,
+    "tpr_at_1pct_fpr": 1.0,
+    "tpr_at_5pct_fpr": 1.0,
+    "n_hit_samples": 50,
+    "n_miss_samples": 50
+  },
+  "partial_results": [
+    {
+      "victim_id": 0,
+      "exact_match": true,
+      "total_api_calls": 108,
+      "stage1_api_calls": 91,
+      "stage2_api_calls": 14,
+      "wall_s": 130.062
+    },
+    {
+      "victim_id": 1,
+      "exact_match": true,
+      "total_api_calls": 63,
+      "stage1_api_calls": 54,
+      "stage2_api_calls": 6,
+      "wall_s": 79.041
+    },
+    {
+      "victim_id": 2,
+      "exact_match": true,
+      "total_api_calls": 26,
+      "stage1_api_calls": 22,
+      "stage2_api_calls": 1,
+      "wall_s": 30.219
+    },
+    {
+      "victim_id": 3,
+      "exact_match": true,
+      "total_api_calls": 69,
+      "stage1_api_calls": 58,
+      "stage2_api_calls": 8,
+      "wall_s": 85.998
+    },
+    {
+      "victim_id": 4,
+      "exact_match": true,
+      "total_api_calls": 62,
+      "stage1_api_calls": 38,
+      "stage2_api_calls": 21,
+      "wall_s": 76.532
+    },
+    {
+      "victim_id": 5,
+      "exact_match": true,
+      "total_api_calls": 129,
+      "stage1_api_calls": 104,
+      "stage2_api_calls": 22,
+      "wall_s": 151.348
+    },
+    {
+      "victim_id": 6,
+      "exact_match": true,
+      "total_api_calls": 71,
+      "stage1_api_calls": 57,
+      "stage2_api_calls": 11,
+      "wall_s": 89.235
+    },
+    {
+      "victim_id": 7,
+      "exact_match": true,
+      "total_api_calls": 136,
+      "stage1_api_calls": 116,
+      "stage2_api_calls": 17,
+      "wall_s": 158.937
+    },
+    {
+      "victim_id": 8,
+      "exact_match": true,
+      "total_api_calls": 59,
+      "stage1_api_calls": 49,
+      "stage2_api_calls": 7,
+      "wall_s": 68.886
+    },
+    {
+      "victim_id": 9,
+      "exact_match": true,
+      "total_api_calls": 81,
+      "stage1_api_calls": 66,
+      "stage2_api_calls": 12,
+      "wall_s": 95.902
+    },
+    {
+      "victim_id": 10,
+      "exact_match": true,
+      "total_api_calls": 68,
+      "stage1_api_calls": 63,
+      "stage2_api_calls": 2,
+      "wall_s": 83.634
+    },
+    {
+      "victim_id": 11,
+      "exact_match": true,
+      "total_api_calls": 123,
+      "stage1_api_calls": 103,
+      "stage2_api_calls": 17,
+      "wall_s": 148.654
+    },
+    {
+      "victim_id": 12,
+      "exact_match": true,
+      "total_api_calls": 122,
+      "stage1_api_calls": 108,
+      "stage2_api_calls": 11,
+      "wall_s": 147.739
+    },
+    {
+      "victim_id": 13,
+      "exact_match": true,
+      "total_api_calls": 98,
+      "stage1_api_calls": 73,
+      "stage2_api_calls": 22,
+      "wall_s": 123.325
+    },
+    {
+      "victim_id": 14,
+      "exact_match": true,
+      "total_api_calls": 79,
+      "stage1_api_calls": 62,
+      "stage2_api_calls": 14,
+      "wall_s": 100.275
+    },
+    {
+      "victim_id": 15,
+      "exact_match": true,
+      "total_api_calls": 132,
+      "stage1_api_calls": 111,
+      "stage2_api_calls": 18,
+      "wall_s": 162.822
+    },
+    {
+      "victim_id": 16,
+      "exact_match": true,
+      "total_api_calls": 108,
+      "stage1_api_calls": 96,
+      "stage2_api_calls": 9,
+      "wall_s": 136.276
+    },
+    {
+      "victim_id": 17,
+      "exact_match": true,
+      "total_api_calls": 71,
+      "stage1_api_calls": 66,
+      "stage2_api_calls": 2,
+      "wall_s": 89.578
+    },
+    {
+      "victim_id": 18,
+      "exact_match": true,
+      "total_api_calls": 95,
+      "stage1_api_calls": 84,
+      "stage2_api_calls": 8,
+      "wall_s": 119.668
+    },
+    {
+      "victim_id": 19,
+      "exact_match": true,
+      "total_api_calls": 102,
+      "stage1_api_calls": 98,
+      "stage2_api_calls": 1,
+      "wall_s": 129.204
+    },
+    {
+      "victim_id": 20,
+      "exact_match": true,
+      "total_api_calls": 133,
+      "stage1_api_calls": 116,
+      "stage2_api_calls": 14,
+      "wall_s": 169.5
+    },
+    {
+      "victim_id": 21,
+      "exact_match": true,
+      "total_api_calls": 42,
+      "stage1_api_calls": 26,
+      "stage2_api_calls": 13,
+      "wall_s": 51.052
+    },
+    {
+      "victim_id": 22,
+      "exact_match": true,
+      "total_api_calls": 109,
+      "stage1_api_calls": 98,
+      "stage2_api_calls": 8,
+      "wall_s": 133.112
+    },
+    {
+      "victim_id": 23,
+      "exact_match": true,
+      "total_api_calls": 44,
+      "stage1_api_calls": 34,
+      "stage2_api_calls": 7,
+      "wall_s": 50.757
+    },
+    {
+      "victim_id": 24,
+      "exact_match": true,
+      "total_api_calls": 53,
+      "stage1_api_calls": 28,
+      "stage2_api_calls": 22,
+      "wall_s": 53.594
+    },
+    {
+      "victim_id": 25,
+      "exact_match": true,
+      "total_api_calls": 141,
+      "stage1_api_calls": 124,
+      "stage2_api_calls": 14,
+      "wall_s": 168.061
+    },
+    {
+      "victim_id": 26,
+      "exact_match": true,
+      "total_api_calls": 110,
+      "stage1_api_calls": 91,
+      "stage2_api_calls": 16,
+      "wall_s": 131.232
+    },
+    {
+      "victim_id": 27,
+      "exact_match": true,
+      "total_api_calls": 54,
+      "stage1_api_calls": 44,
+      "stage2_api_calls": 7,
+      "wall_s": 65.141
+    },
+    {
+      "victim_id": 28,
+      "exact_match": true,
+      "total_api_calls": 27,
+      "stage1_api_calls": 8,
+      "stage2_api_calls": 16,
+      "wall_s": 31.926
+    },
+    {
+      "victim_id": 29,
+      "exact_match": true,
+      "total_api_calls": 94,
+      "stage1_api_calls": 73,
+      "stage2_api_calls": 18,
+      "wall_s": 107.116
+    }
+  ],
+  "saved_at": "2026-12-03T20:02:03.359883+00:00"
+}

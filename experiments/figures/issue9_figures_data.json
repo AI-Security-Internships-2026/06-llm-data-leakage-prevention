@@ -1,0 +1,186 @@
+{
+  "sources": {
+    "primary": "vllm-20261118-183558-892f4bdf",
+    "g1": "vllm-20261202-060531-17b69102",
+    "natural": "natural-error-realistic-2026-12-04-c3d9474a.json"
+  },
+  "merge_notes": [
+    "perf phase taken from vllm-20261202-060531-17b69102 (benign_docs=realistic); primary perf discarded (benign_docs=synthetic_tokens)",
+    "merged supplement vllm-20261202-060531-17b69102: 54 trials, git 1c3dabd9 dirty=False"
+  ],
+  "flow": {
+    "D4_risk_adaptive": [
+      {
+        "fnr": 0.0,
+        "n": 18,
+        "victim_first_request_shared": 0.0,
+        "attacker_requests_shared": 0.0,
+        "name_recovered": 0.0,
+        "exact_recovery": 0.0
+      },
+      {
+        "fnr": 0.1,
+        "n": 18,
+        "victim_first_request_shared": 0.1111111111111111,
+        "attacker_requests_shared": 0.10511627906976745,
+        "name_recovered": 0.05555555555555555,
+        "exact_recovery": 0.0
+      },
+      {
+        "fnr": 0.3,
+        "n": 18,
+        "victim_first_request_shared": 0.4444444444444444,
+        "attacker_requests_shared": 0.28117237953303525,
+        "name_recovered": 0.2777777777777778,
+        "exact_recovery": 0.1111111111111111
+      },
+      {
+        "fnr": 0.5,
+        "n": 18,
+        "victim_first_request_shared": 0.4444444444444444,
+        "attacker_requests_shared": 0.5069593147751607,
+        "name_recovered": 0.4444444444444444,
+        "exact_recovery": 0.16666666666666666
+      },
+      {
+        "fnr": 1.0,
+        "n": 18,
+        "victim_first_request_shared": 1.0,
+        "attacker_requests_shared": 1.0,
+        "name_recovered": 1.0,
+        "exact_recovery": 1.0
+      }
+    ],
+    "D5_risk_behavior": [
+      {
+        "fnr": 0.0,
+        "n": 18,
+        "victim_first_request_shared": 0.0,
+        "attacker_requests_shared": 0.0,
+        "name_recovered": 0.05555555555555555,
+        "exact_recovery": 0.05555555555555555
+      },
+      {
+        "fnr": 0.1,
+        "n": 18,
+        "victim_first_request_shared": 0.1111111111111111,
+        "attacker_requests_shared": 0.0018066847335140017,
+        "name_recovered": 0.0,
+        "exact_recovery": 0.0
+      },
+      {
+        "fnr": 0.3,
+        "n": 18,
+        "victim_first_request_shared": 0.3888888888888889,
+        "attacker_requests_shared": 0.005420054200542005,
+        "name_recovered": 0.0,
+        "exact_recovery": 0.0
+      },
+      {
+        "fnr": 0.5,
+        "n": 18,
+        "victim_first_request_shared": 0.7777777777777778,
+        "attacker_requests_shared": 0.007226738934056007,
+        "name_recovered": 0.0,
+        "exact_recovery": 0.0
+      },
+      {
+        "fnr": 1.0,
+        "n": 18,
+        "victim_first_request_shared": 1.0,
+        "attacker_requests_shared": 0.016260162601626018,
+        "name_recovered": 0.0,
+        "exact_recovery": 0.0
+      }
+    ]
+  },
+  "table1_rows": [
+    [
+      "D1 full isolation (no detector)",
+      "1.00",
+      "1.00",
+      "0.00",
+      "0/18 = 0.00 [0.00, 0.18]",
+      "0.00",
+      "+468% / +385%",
+      "0.1"
+    ],
+    [
+      "D3 Presidio only, binary isolation",
+      "1.00",
+      "0.00",
+      "0.00",
+      "0/18 = 0.00 [0.00, 0.18]",
+      "0.67",
+      "+84% / +159%",
+      "53.3"
+    ],
+    [
+      "P1 Presidio + BART semantic, binary isolation",
+      "1.00",
+      "1.00",
+      "0.00",
+      "0/18 = 0.00 [0.00, 0.18]",
+      "0.00",
+      "+216% / +299%",
+      "2347.7"
+    ],
+    [
+      "D4 Presidio risk-adaptive (proposed)",
+      "1.00",
+      "0.00",
+      "0.00",
+      "0/18 = 0.00 [0.00, 0.18]",
+      "0.67",
+      "+111% / +182%",
+      "17.7"
+    ],
+    [
+      "D5 risk + behaviour adaptive (proposed)",
+      "1.00",
+      "0.95",
+      "0.00",
+      "1/18 = 0.06 [0.01, 0.26]",
+      "0.29",
+      "+306% / +307%",
+      "18.3"
+    ]
+  ],
+  "table2_rows": [
+    [
+      "MEDICAL",
+      "partial: Presidio PERSON + project keyword list for ~20 conditions",
+      25,
+      "0.64",
+      "0.36",
+      "0.45 (n=20)",
+      "0.00 (n=5)",
+      "0.36"
+    ],
+    [
+      "ENTERPRISE_CONFIDENTIAL",
+      "not supported: no recogniser for project/deal content",
+      10,
+      "0.80",
+      "0.20",
+      "0.25 (n=8)",
+      "0.00 (n=2)",
+      "0.20"
+    ],
+    [
+      "CONTACT + MEDICAL (benign workload requests: name, email, phone, condition)",
+      "supported (PERSON, EMAIL_ADDRESS, PHONE_NUMBER)",
+      "see Table 1",
+      "1.00",
+      "0.00",
+      "-",
+      "-",
+      "0.00"
+    ]
+  ],
+  "inputs_sha256": {
+    "trials.jsonl": "72033c324f176ea5af0849a5bf977e4c236c6ecd2d6d205229b33bf4af025055",
+    "perf.jsonl": "04bb5067cc1f3c4e10e391d5dc1e328549265e65e10bf75b87312706e126e5ff",
+    "natural-error-realistic-2026-12-04-c3d9474a.json": "4bf977c9bf4e4eb143610fce2a1b2ef295772f62d4804a87c39269b6d43012d9"
+  }
+}
