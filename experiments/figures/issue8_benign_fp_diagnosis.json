@@ -1,0 +1,172 @@
+{
+  "run": "vllm-20261204-064714-71475628",
+  "replay_agreement": 0.9955555555555555,
+  "n_requests": 1800,
+  "per_style_seed": {
+    "diverse|seed=42": {
+      "clean_requests": 207,
+      "feature_mean": {
+        "repeated_prefix": 0.9855072463768116,
+        "high_frequency": 0.6548342148215051,
+        "substitution": 0.01044721783437178,
+        "miss_streak": 0.0
+      },
+      "feature_share_ge_0_5": {
+        "repeated_prefix": 0.9855072463768116,
+        "high_frequency": 0.9855072463768116,
+        "substitution": 0.0,
+        "miss_streak": 0.0
+      },
+      "replayed_levels": {
+        "OK": 6,
+        "WARN": 294
+      },
+      "tenant_rate_req_per_min": {
+        "tenant-b0": 11.4,
+        "tenant-b1": 11.4,
+        "tenant-b2": 11.4,
+        "tenant-b3": 11.4,
+        "tenant-b4": 11.4,
+        "tenant-b5": 11.4
+      }
+    },
+    "diverse|seed=43": {
+      "clean_requests": 205,
+      "feature_mean": {
+        "repeated_prefix": 0.9804878048780488,
+        "high_frequency": 0.6393647471132201,
+        "substitution": 0.01203312561652817,
+        "miss_streak": 0.0
+      },
+      "feature_share_ge_0_5": {
+        "repeated_prefix": 0.9804878048780488,
+        "high_frequency": 0.9804878048780488,
+        "substitution": 0.0,
+        "miss_streak": 0.0
+      },
+      "replayed_levels": {
+        "OK": 6,
+        "WARN": 294
+      },
+      "tenant_rate_req_per_min": {
+        "tenant-b0": 11.4,
+        "tenant-b1": 11.2,
+        "tenant-b2": 11.3,
+        "tenant-b3": 11.3,
+        "tenant-b4": 11.2,
+        "tenant-b5": 11.3
+      }
+    },
+    "diverse|seed=44": {
+      "clean_requests": 208,
+      "feature_mean": {
+        "repeated_prefix": 0.9807692307692307,
+        "high_frequency": 0.6509636556676412,
+        "substitution": 0.007914394839667226,
+        "miss_streak": 0.0
+      },
+      "feature_share_ge_0_5": {
+        "repeated_prefix": 0.9807692307692307,
+        "high_frequency": 0.9807692307692307,
+        "substitution": 0.0,
+        "miss_streak": 0.0
+      },
+      "replayed_levels": {
+        "OK": 6,
+        "WARN": 294
+      },
+      "tenant_rate_req_per_min": {
+        "tenant-b0": 11.5,
+        "tenant-b1": 11.4,
+        "tenant-b2": 11.4,
+        "tenant-b3": 11.4,
+        "tenant-b4": 11.5,
+        "tenant-b5": 11.3
+      }
+    },
+    "rag_templated|seed=42": {
+      "clean_requests": 212,
+      "feature_mean": {
+        "repeated_prefix": 0.9858490566037735,
+        "high_frequency": 0.5288012342603163,
+        "substitution": 0.18561489446890903,
+        "miss_streak": 0.6509433962264151
+      },
+      "feature_share_ge_0_5": {
+        "repeated_prefix": 0.9858490566037735,
+        "high_frequency": 0.9575471698113207,
+        "substitution": 0.06132075471698113,
+        "miss_streak": 0.6367924528301887
+      },
+      "replayed_levels": {
+        "OK": 6,
+        "WARN": 278,
+        "ALERT": 16
+      },
+      "tenant_rate_req_per_min": {
+        "tenant-b0": 10.2,
+        "tenant-b1": 10.2,
+        "tenant-b2": 10.2,
+        "tenant-b3": 10.2,
+        "tenant-b4": 10.3,
+        "tenant-b5": 10.1
+      }
+    },
+    "rag_templated|seed=43": {
+      "clean_requests": 207,
+      "feature_mean": {
+        "repeated_prefix": 0.9758454106280193,
+        "high_frequency": 0.59235434393627,
+        "substitution": 0.13041650828925921,
+        "miss_streak": 0.10821256038647342
+      },
+      "feature_share_ge_0_5": {
+        "repeated_prefix": 0.9758454106280193,
+        "high_frequency": 0.9758454106280193,
+        "substitution": 0.024154589371980676,
+        "miss_streak": 0.07246376811594203
+      },
+      "replayed_levels": {
+        "OK": 6,
+        "WARN": 291,
+        "ALERT": 3
+      },
+      "tenant_rate_req_per_min": {
+        "tenant-b0": 11.0,
+        "tenant-b1": 10.8,
+        "tenant-b2": 10.9,
+        "tenant-b3": 11.1,
+        "tenant-b4": 11.0,
+        "tenant-b5": 11.0
+      }
+    },
+    "rag_templated|seed=44": {
+      "clean_requests": 209,
+      "feature_mean": {
+        "repeated_prefix": 0.9760765550239234,
+        "high_frequency": 0.5481659686750576,
+        "substitution": 0.1503057448211284,
+        "miss_streak": 0.42679425837320584
+      },
+      "feature_share_ge_0_5": {
+        "repeated_prefix": 0.9760765550239234,
+        "high_frequency": 0.9665071770334929,
+        "substitution": 0.019138755980861243,
+        "miss_streak": 0.41626794258373206
+      },
+      "replayed_levels": {
+        "OK": 6,
+        "WARN": 284,
+        "ALERT": 10
+      },
+      "tenant_rate_req_per_min": {
+        "tenant-b0": 10.5,
+        "tenant-b1": 10.7,
+        "tenant-b2": 10.3,
+        "tenant-b3": 10.6,
+        "tenant-b4": 10.3,
+        "tenant-b5": 10.7
+      }
+    }
+  }
+}

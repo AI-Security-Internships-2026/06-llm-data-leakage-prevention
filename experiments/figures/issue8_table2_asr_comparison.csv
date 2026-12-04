@@ -1,0 +1,6 @@
+Attack,Defense,A2 exact recovery [Wilson 95%],median attacker queries,mean leaked bits
+"A2, fast (no wait)",D0,"18/18 = 1.00 [0.82, 1.00]",95,10.97
+"A2, fast (no wait)",AB3,"0/18 = 0.00 [0.00, 0.18]",151,0.00
+"A2, fast (no wait)",D5,"0/18 = 0.00 [0.00, 0.18]",151,0.00
+"A2, slow (3 req/min)",AB3,"0/18 = 0.00 [0.00, 0.18]",151,0.48
+"A2, slow (3 req/min)",D5,"0/18 = 0.00 [0.00, 0.18]",151,0.00
