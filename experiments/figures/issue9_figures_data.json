@@ -149,7 +149,7 @@
   "table2_rows": [
     [
       "MEDICAL",
-      "partial: Presidio PERSON + project keyword list for ~20 conditions",
+      "partial: Presidio PERSON + a keyword list of ~20 medical conditions",
       25,
       "0.64",
       "0.36",

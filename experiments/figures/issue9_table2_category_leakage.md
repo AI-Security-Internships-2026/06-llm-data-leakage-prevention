@@ -2,7 +2,7 @@
 
 | Category | Presidio support | n | Recall | FNR | FNR without a name | FNR with a name | Exposed share (= FNR: a missed request is SHARED and, per Fig 1/3, leaks) |
 |---|---|---|---|---|---|---|---|
-| MEDICAL | partial: Presidio PERSON + project keyword list for ~20 conditions | 25 | 0.64 | 0.36 | 0.45 (n=20) | 0.00 (n=5) | 0.36 |
+| MEDICAL | partial: Presidio PERSON + a keyword list of ~20 medical conditions | 25 | 0.64 | 0.36 | 0.45 (n=20) | 0.00 (n=5) | 0.36 |
 | ENTERPRISE_CONFIDENTIAL | not supported: no recogniser for project/deal content | 10 | 0.80 | 0.20 | 0.25 (n=8) | 0.00 (n=2) | 0.20 |
 | CONTACT + MEDICAL (benign workload requests: name, email, phone, condition) | supported (PERSON, EMAIL_ADDRESS, PHONE_NUMBER) | see Table 1 | 1.00 | 0.00 | - | - | 0.00 |
 
