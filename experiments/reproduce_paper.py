@@ -317,10 +317,11 @@ def fig7(c):
                     fmt="o", ms=9, color=COL[SHORT[p["d"]]], capsize=3, elinewidth=1, alpha=.9,
                     markeredgecolor="k" if p["d"] in front else COL[SHORT[p["d"]]])
         # stagger labels of points that sit close together so they stay readable
-        near = sum(1 for (x, y) in placed if abs(x - p["ovh"]) < 25 and abs(y - p["asr"]) < 0.08)
+        span = max(1.0, max(q["ovh"] for q in pts) - min(q["ovh"] for q in pts))
+        near = sum(1 for (x, y) in placed if abs(x - p["ovh"]) < 0.10 * span and abs(y - p["asr"]) < 0.08)
         placed.append((p["ovh"], p["asr"]))
         ax.annotate(f"{SHORT[p['d']]} ({p['ovh']:+.0f}%)", (p["ovh"], p["asr"]),
-                    xytext=(6, 8 + 14 * near), textcoords="offset points", fontsize=8,
+                    xytext=(6, 8 + 16 * near), textcoords="offset points", fontsize=8,
                     arrowprops=dict(arrowstyle="-", lw=0.5, color="#888") if near else None)
     ax.text(0.99, 0.97, "black outline = Pareto-optimal (no other point is both cheaper and leaks less)",
             transform=ax.transAxes, ha="right", va="top", fontsize=7, color="#444")
