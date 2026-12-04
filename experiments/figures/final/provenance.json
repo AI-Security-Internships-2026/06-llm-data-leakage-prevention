@@ -23,5 +23,5 @@
   },
   "simulated": false,
   "command": "experiments/reproduce_paper.py --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf --supplement experiments/results/final/vllm-20261202-060531-17b69102",
-  "reproduce_git": "397bfb9356883c2ce2010e86e21c54d2cb0ff967"
+  "reproduce_git": "e158cf187a62ec3b4898f16e8d927b56e2933751"
 }
