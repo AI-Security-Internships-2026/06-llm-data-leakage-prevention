@@ -267,7 +267,8 @@ model (`meta-llama/Llama-3.1-8B-Instruct`), a different 17-block template and ga
 attacker, so it is not the same setup as the two-stage runs.
 
 **Two n=50 runs.** The canonical rerun (raw probes committed, {sum(r['exact_match'] for r in rr)}/50) and
-the earlier run ({sum(r['exact_match'] for r in er)}/50) used identical code, model, seed and victims;
+the earlier run ({sum(r['exact_match'] for r in er)}/50) used the same model, seed, victims and attack
+algorithm (only logging code changed between them);
 the difference is explained in `issue2_failure_analysis.md` (calibration drift).
 
 Time: "sum of probe TTFTs" is model-side time of the logged candidate probes (excludes reseed /
