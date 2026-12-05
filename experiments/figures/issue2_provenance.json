@@ -5,7 +5,9 @@
     "experiments/results/kv_week13_final_rerun.json.raw_probes.jsonl": "ba6298024e5197bb90493636b452b9dcf24d17212f39ac115afdd3392ea850ae",
     "experiments/results/kv_week13_final.json": "7a5c61437121fa46b0364110741afff6c555f64b67cf2171a701f35f73d92389",
     "experiments/results/final/vllm-20261118-183558-892f4bdf/trials.jsonl": "c7b272aab32860619f50f1f0c2ea68780f9fdeb99ce65e0fde0ff2ef64b7bd8d",
-    "experiments/results/final/vllm-20261118-183558-892f4bdf/manifest.json": "3991286f91048a2a6c78647b1e1d735901c503d74d1aa48c3466bdcc8c176e81"
+    "experiments/results/final/vllm-20261118-183558-892f4bdf/manifest.json": "3991286f91048a2a6c78647b1e1d735901c503d74d1aa48c3466bdcc8c176e81",
+    "experiments/results/final/vllm-20261204-210154-bba89b89/trials.jsonl": "de48fc64df1953016c1f8ec7c5373fd0758e62cac2a0c78a6beddbf3f26c8b5c",
+    "experiments/results/final/vllm-20261204-210154-bba89b89/manifest.json": "eafb7986a89cda0058f0c22f21343eb6df294570e183e603d6d1693469a65b2e"
   },
   "attack_constants": {
     "RESEED_EVERY": 4,
