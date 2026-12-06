@@ -29,8 +29,11 @@ if "100% exact recovery" in matrix and agg["success_rate"] < 1:
     add("HIGH", "CLAIM_MISMATCH_ASR", "claim_evidence_matrix asserts 100% exact recovery / 79.8 mean queries / 11.52x "
         "but the canonical artifact says otherwise", artifact_success_rate=agg["success_rate"],
         artifact_mean_calls=agg["mean_total_api_calls"], artifact_improvement=agg["blq_improvement_factor"])
-t1_pn = pn["numbers"]["t1_threshold_ms"]["value"]; t1_art = w13["calibration"]["t1_threshold_ms"]
-if abs(t1_pn - t1_art) > 1:
+# paper_numbers.json now reports the canonical rerun's calibrated thresholds
+rer = load(R/"kv_week13_final_rerun.json")
+t1_pn = pn["numbers"].get("canonical_t1_threshold_ms", pn["numbers"].get("t1_threshold_ms", {})).get("value")
+t1_art = rer["calibration"]["t1_threshold_ms"]
+if not isinstance(t1_pn, (int, float)) or abs(t1_pn - t1_art) > 1:
     add("MED", "THRESHOLD_MISMATCH", "paper_numbers.json reports analytical T1/T2 while the attack used calibrated ones",
         paper_numbers_t1=t1_pn, used_t1=t1_art)
 
