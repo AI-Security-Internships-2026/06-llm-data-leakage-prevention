@@ -15,7 +15,7 @@ as `paper`, `baseline`, `legacy`, or `experimental`.
 | **Paper config** | `configs/paper_attack.yaml` | **paper** | All paper-critical parameters. |
 | **Smoke-test config** | `configs/smoke_test.yaml` | **paper** | 3-victim mock run for CI / reproducibility validation. |
 | **Two-stage victim seeder** | `src/kv_attack/two_stage_victim_seeder.py` | **paper** | Week 13 redesigned template. Splits name / condition into non-overlapping KV block regions (128 + 64 blocks). Required for Stage 1 to work. |
-| **Two-stage reconstructor** | `src/kv_attack/two_stage_reconstructor.py` | **paper** | Week 13 canonical attack algorithm. Implements 12.62× BLQ improvement. |
+| **Two-stage reconstructor** | `src/kv_attack/two_stage_reconstructor.py` | **paper** | Week 13 canonical attack algorithm (A2). 11.7x EERQ vs linear scan on the same victims (G4). |
 | **Week 13 harness** | `src/kv_attack/week13_harness.py` | **paper** | End-to-end vLLM harness: seeding → calibration → reconstruction → metrics. Used by `run_kv_attack.py` for vLLM backend. |
 | **Backend abstraction** | `src/kv_attack/backends/base.py` | **paper** | Abstract `BackendClient` / `BackendInfo`. Used by all backends. |
 | **vLLM backend** | `src/kv_attack/backends/vllm_backend.py` | **paper** | Production backend for paper experiments (NVIDIA GB10). |
@@ -27,10 +27,10 @@ as `paper`, `baseline`, `legacy`, or `experimental`.
 | **Mitigation: Prefix Wall** | `src/kv_attack/mitigations/prefix_wall.py` | **paper** | M1 / M2 mitigations evaluated in the paper. |
 | **Pareto runner** | `src/kv_attack/pareto_runner.py` | **paper** | M3 Presidio-gated selective isolation. Generates Pareto frontier (security/latency). |
 | **Mitigation eval** | `src/kv_attack/mitigation_eval.py` | **paper** | Runs attack under M1/M2/M3 mitigations. |
-| **Bits analysis** | `src/kv_attack/bits_analysis.py` | **paper** | Information-theoretic BLQ derivation. Analytical values; not presented as empirical. |
+| **Bits analysis** | `src/kv_attack/bits_analysis.py` | **paper** | Information-theoretic EERQ derivation (code still uses the old field name `blq`). Analytical values; not presented as empirical. |
 | **Adaptive reconstructor** | `src/kv_attack/adaptive_reconstructor.py` | **baseline** | Week 12 single-stage adaptive search. Superseded by `two_stage_reconstructor.py` for the paper. Retained for ablation comparison. |
 | **Multi-backend harness** | `src/kv_attack/multi_backend_harness.py` | **baseline** | Week 12 harness. Used baseline linear scan across vLLM, TGI, mock. Superseded by `week13_harness.py`. |
-| **Harness (week 10)** | `src/kv_attack/harness.py` | **legacy** | Week 10 baseline linear scan. Hardcodes `week10-baseline` run ID. Not used in paper. Kept for BLQ comparison baseline. |
+| **Harness (week 10)** | `src/kv_attack/harness.py` | **legacy** | Week 10 baseline linear scan. Hardcodes `week10-baseline` run ID. Not used in paper. Not used for the EERQ comparison (different model/template). |
 | **Reconstructor (v1)** | `src/kv_attack/reconstructor.py` | **legacy** | Week 10 linear reconstructor. Used by legacy `harness.py`. Superseded by adaptive and two-stage variants. |
 | **Attacker (calibration)** | `src/kv_attack/attacker.py` | **legacy** | Week 10 `calibrate_threshold` function. Superseded by `calibrate_two_stage()` in `two_stage_reconstructor.py`. |
 | **Victim seeder (v1)** | `src/kv_attack/victim_seeder.py` | **legacy** | Week 10/12 seeder. Name+condition in same block — prevents Stage 1 from working. **Do not use for paper pipeline.** Retained for baseline replication. |
