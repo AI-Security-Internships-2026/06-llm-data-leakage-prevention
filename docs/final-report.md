@@ -22,7 +22,7 @@
 > | `load-test-2026-12-02-64b4293c` (G2) | attack and oracle under 0-20 background tenants | `669b0ab`, clean |
 > | `backend-cmp-2026-10-28-f16ac019` | vLLM vs SGLang, matched, 30 victims each | - |
 > | `final/sglang-20261205-090839-ec174520` (G3) | final benchmark on SGLang, 258 trials, reduced profile | `dc3e37b`, clean |
-> | `natural-error-realistic-2026-12-06-f80d23ea.json` | natural detector errors on an independent test set, both detectors | `38acf83` |
+> | `natural-error-realistic-2026-12-06-f80d23ea.json` | natural detector errors on an independent test set, both detectors | `bc00b5d`, clean |
 
 ---
 

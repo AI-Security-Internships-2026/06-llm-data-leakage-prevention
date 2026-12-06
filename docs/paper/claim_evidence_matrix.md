@@ -22,7 +22,7 @@ Last updated: 2026-12-06 (replaces all earlier versions; superseded claims are l
 | G2 | `load-test-2026-12-02-64b4293c.json` | `669b0ab`, clean |
 | G3 | `final/sglang-20261205-090839-ec174520` | `dc3e37b`, clean |
 | G4 | `final/vllm-20261204-210154-bba89b89` | `a03f9f4`, clean |
-| natural | `natural-error-realistic-2026-12-06-f80d23ea.json` | `38acf83` |
+| natural | `natural-error-realistic-2026-12-06-f80d23ea.json` | `bc00b5d`, clean |
 
 ## Attack (report Sec. 6.1-6.5)
 
