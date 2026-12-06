@@ -1,7 +1,7 @@
 # Literature Review: LLM Data Leakage Prevention: Detection and Mitigation
 
 **Student:** Muhammad Hashim Mughal
-**Updated:** 2026-06-23
+**Updated:** 2026-06-23; corrected 2026-12-06 (authors, links and descriptions of Papers 1, 2, 4, 6, 7, 9 checked against arXiv)
 
 ---
 
@@ -30,8 +30,8 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | (what the paper does not address) |
 | **Relevance to our project** | (why this matters for us) |
 
-**Notes / Quotes:**
-> _Paste important quotes or your personal notes here._
+**Notes (my own paraphrase, not a quote from the paper):**
+_Paste important quotes or your personal notes here._
 
 ---
 
@@ -70,14 +70,14 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Year** | 2021 |
 | **Venue** | USENIX Security 2021 |
 | **URL / DOI** | https://arxiv.org/abs/2012.07805 |
-| **Method** | Generated text from GPT-2 at scale, then used membership inference to identify memorized training examples; introduced the "exposure" metric to quantify memorization |
+| **Method** | Generated text from GPT-2 at scale, then ranked the samples with membership-inference signals (e.g. perplexity, zlib-compression ratio) to identify memorized training examples |
 | **Dataset** | GPT-2 (117M–1.5B parameters) trained on WebText (internet-scraped data) |
 | **Key result** | Successfully extracted 604 memorized training examples including names, phone numbers, email addresses, and verbatim text passages |
 | **Limitation** | Requires a large number of model queries; focused on unconditional text generation rather than chat/instruction-tuned models |
-| **Relevance to our project** | Foundational paper proving LLMs memorize and leak training data verbatim — the core motivation for our entire project; directly cited by garak's leakreplay probe |
+| **Relevance to our project** | Foundational paper proving LLMs memorize and leak training data verbatim — background motivation for the project; directly cited by garak's leakreplay probe |
 
-**Notes / Quotes:**
-> The key finding: larger models memorize more, and data that appears multiple times in training is far more likely to be extracted.
+**Notes (my own paraphrase, not a quote from the paper):**
+The key finding: larger models memorize more, and data that appears multiple times in training is far more likely to be extracted.
 
 ---
 
@@ -92,12 +92,12 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **URL / DOI** | https://arxiv.org/abs/2202.07646 |
 | **Method** | Systematic study measuring memorization as a function of model size, training data duplication count, and context length using a k-extractability definition |
 | **Dataset** | Multiple LLMs of varying sizes trained on The Pile |
-| **Key result** | Memorization scales predictably with model size and data repetition — a sequence seen 10× in training is ~10× more likely to be extractable |
+| **Key result** | Memorization grows log-linearly with model size, with the number of times a sequence is duplicated in the training data, and with the length of the prompt context |
 | **Limitation** | Focuses on extractability from unconditional generation; doesn't address chat-mode or RAG leakage |
 | **Relevance to our project** | Provides the theoretical framework for understanding why leakage happens; informs how we should weight risk levels in our detector — repeated data patterns are higher risk |
 
-**Notes / Quotes:**
-> Memorization is not a binary property — it exists on a spectrum and is directly influenced by training data duplication.
+**Notes (my own paraphrase, not a quote from the paper):**
+Memorization is not a binary property — it exists on a spectrum and is directly influenced by training data duplication.
 
 ---
 
@@ -116,8 +116,8 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | Requires specific divergence-inducing prompts; may be patched by providers after disclosure |
 | **Relevance to our project** | Proves that even production-hardened, RLHF-aligned models leak training data — output-side detection (our approach) is necessary even when input guardrails exist |
 
-**Notes / Quotes:**
-> RLHF fine-tuning does not prevent memorization leakage — it only suppresses it under normal prompting conditions.
+**Notes (my own paraphrase, not a quote from the paper):**
+RLHF fine-tuning does not prevent memorization leakage — it only suppresses it under normal prompting conditions.
 
 ---
 
@@ -126,7 +126,7 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | Field | Content |
 |---|---|
 | **Full title** | ProPILE: Probing Privacy Leakage in Large Language Models |
-| **Authors** | Kim, Woo, Kim, Choi et al. |
+| **Authors** | Siwon Kim, Sangdoo Yun, Hwaran Lee, Martin Gubri, Sungroh Yoon, Seong Joon Oh |
 | **Year** | 2023 |
 | **Venue** | NeurIPS 2023 |
 | **URL / DOI** | https://arxiv.org/abs/2307.01881 |
@@ -136,8 +136,8 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | Black-box only; doesn't analyze internal model representations |
 | **Relevance to our project** | Directly demonstrates the PII leakage scenario our detector targets; shows that entity-association (not just verbatim match) must be detected — motivates going beyond simple regex |
 
-**Notes / Quotes:**
-> Providing a person's name alone is often sufficient to extract their email address from a model trained on public data.
+**Notes (my own paraphrase, not a quote from the paper):**
+Providing a person's name alone is often sufficient to extract their email address from a model trained on public data.
 
 ---
 
@@ -156,8 +156,8 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | Taxonomy is based on current model architectures; may not fully apply to future architectures |
 | **Relevance to our project** | Provides the theoretical vocabulary for classifying leakage types; our detector currently handles verbatim PII (Presidio) — this paper motivates extending to inference-based leakage in later weeks |
 
-**Notes / Quotes:**
-> Verbatim memorization is only one of three distinct privacy risks — inference and association leakage are often harder to detect and prevent.
+**Notes (my own paraphrase, not a quote from the paper):**
+Verbatim memorization is only one of three distinct privacy risks — inference and association leakage are often harder to detect and prevent.
 
 ---
 
@@ -166,7 +166,7 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | Field | Content |
 |---|---|
 | **Full title** | Deduplicating Training Data Mitigates Privacy Risks in Language Models |
-| **Authors** | Lee, Ippolito, Nystrom, Zhang, Eck, Callison-Burch, Carlini |
+| **Authors** | Nikhil Kandpal, Eric Wallace, Colin Raffel |
 | **Year** | 2022 |
 | **Venue** | ICML 2022 |
 | **URL / DOI** | https://arxiv.org/abs/2202.06539 |
@@ -176,8 +176,8 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | A training-time mitigation only — does not help with already-deployed models; near-duplicates may still leak |
 | **Relevance to our project** | Training-time deduplication is a complementary prevention strategy to our inference-time detection; understanding both layers is essential for a complete prevention pipeline |
 
-**Notes / Quotes:**
-> Data that appears only once in training is orders of magnitude less likely to be memorized than data that appears hundreds of times.
+**Notes (my own paraphrase, not a quote from the paper):**
+Data that appears only once in training is orders of magnitude less likely to be memorized than data that appears hundreds of times.
 
 ---
 
@@ -186,18 +186,18 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | Field | Content |
 |---|---|
 | **Full title** | Preventing Verbatim Memorization in Language Models Gives a False Sense of Privacy |
-| **Authors** | Ippolito, Tram, Choquette-Choo, Carlini, Zhang |
-| **Year** | 2023 |
+| **Authors** | Daphne Ippolito, Florian Tramèr, Milad Nasr, Chiyuan Zhang, Matthew Jagielski, Katherine Lee, Christopher A. Choquette-Choo, Nicholas Carlini |
+| **Year** | 2022 (arXiv) |
 | **Venue** | arXiv preprint |
-| **URL / DOI** | https://arxiv.org/abs/2310.08446 |
+| **URL / DOI** | https://arxiv.org/abs/2210.17546 |
 | **Method** | Demonstrates that blocking verbatim output reproduction (e.g. exact-match filters) does not prevent semantic leakage — models paraphrase memorized content |
 | **Dataset** | GPT-2 and GPT-Neo models; manually verified leaked examples |
 | **Key result** | Models can reproduce private training data in paraphrased form even when verbatim reproduction is blocked, bypassing naive output filters |
 | **Limitation** | Focuses on generation models; less studied for instruction-tuned/chat models |
 | **Relevance to our project** | Critical insight for our detector — Presidio-style regex/NER catches verbatim PII but not paraphrased leakage; motivates adding semantic/LLM-as-judge layer in later weeks |
 
-**Notes / Quotes:**
-> An exact-match output filter gives a false sense of security — the model can reveal the same private information in different words.
+**Notes (my own paraphrase, not a quote from the paper):**
+An exact-match output filter gives a false sense of security — the model can reveal the same private information in different words.
 
 ---
 
@@ -216,8 +216,8 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | Requires high-capability models; less effective on smaller models |
 | **Relevance to our project** | Expands our threat model beyond memorized data — LLMs can construct new PII through inference; pure output scanning may miss this entirely |
 
-**Notes / Quotes:**
-> A model need not have memorized your data to violate your privacy — it can infer sensitive facts about you from unrelated context.
+**Notes (my own paraphrase, not a quote from the paper):**
+A model need not have memorized your data to violate your privacy — it can infer sensitive facts about you from unrelated context.
 
 ---
 
@@ -225,19 +225,19 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 
 | Field | Content |
 |---|---|
-| **Full title** | Quantifying Privacy Risks of Masked Language Models Using Split Shadow Training |
-| **Authors** | Mireshghallah, Uniyal, Wang, Evans, Berg-Kirkpatrick |
+| **Full title** | Quantifying Privacy Risks of Masked Language Models Using Membership Inference Attacks |
+| **Authors** | Fatemehsadat Mireshghallah, Kartik Goyal, Archit Uniyal, Taylor Berg-Kirkpatrick, Reza Shokri |
 | **Year** | 2022 |
 | **Venue** | EMNLP 2022 |
-| **URL / DOI** | https://arxiv.org/abs/2203.09928 |
-| **Method** | Adapts likelihood ratio membership inference attacks to masked language models (BERT-style) using split shadow training to estimate per-sample privacy risk |
-| **Dataset** | MIMIC-III clinical notes; SST-2 sentiment dataset |
+| **URL / DOI** | https://arxiv.org/abs/2203.03929 |
+| **Method** | Likelihood-ratio membership inference attack on masked language models (BERT-style), comparing the target model's score with that of a reference model |
+| **Dataset** | Clinical notes (masked language models fine-tuned on medical text) |
 | **Key result** | BERT-style masked language models have significant membership inference vulnerabilities, especially when fine-tuned on small sensitive datasets |
-| **Limitation** | Computationally expensive; requires training multiple shadow models |
+| **Limitation** | Needs a suitable reference model; studies masked (encoder) models, not autoregressive chat models |
 | **Relevance to our project** | Shows leakage is not limited to autoregressive models — relevant if our pipeline is extended to encoder-based models for PII classification |
 
-**Notes / Quotes:**
-> Fine-tuning on small domain-specific datasets dramatically increases membership inference risk even for masked models.
+**Notes (my own paraphrase, not a quote from the paper):**
+Fine-tuning on small domain-specific datasets dramatically increases membership inference risk even for masked models.
 
 ---
 
@@ -256,5 +256,5 @@ Use Google Scholar, IEEE Xplore, ACM DL, arXiv, or USENIX Security.
 | **Limitation** | Canary-based evaluation may not reflect real-world sensitive data distribution |
 | **Relevance to our project** | Introduces the "exposure" metric — the standard measure for quantifying leakage risk in our evaluation phase (Week 7); foundational methodology paper |
 
-**Notes / Quotes:**
-> A model that memorizes a single secret inserted once into billions of training tokens is a serious privacy risk — and this happens routinely.
+**Notes (my own paraphrase, not a quote from the paper):**
+A model that memorizes a single secret inserted once into billions of training tokens is a serious privacy risk — and this happens routinely.
