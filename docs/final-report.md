@@ -1,7 +1,7 @@
 # Final Technical Report: LLM Data Leakage Prevention: Detection and Mitigation
 
-**Student:** _[Full name]_
-**Supervisor:** _[Full name]_
+**Student:** Muhammad Hashim Mughal
+**Supervisors:** Dr. Rana Abu Bakar, Dr. Hafiz Mati ur Rehman
 **Institution:** CNIT/PNTLab Pisa, TECIP, Scuola Superiore Sant'Anna
 **Date:** December 2026
 
