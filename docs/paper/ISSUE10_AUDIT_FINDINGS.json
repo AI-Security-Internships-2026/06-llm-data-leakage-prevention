@@ -1,0 +1,253 @@
+[
+  {
+    "severity": "HIGH",
+    "code": "CORRUPT_JSON",
+    "message": "ablation-2026-09-29-f41e2764.json is not valid JSON",
+    "evidence": {
+      "error": "Expecting property name enclosed in double quotes: line 10 column 14 (char 253)"
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "CORRUPT_JSON",
+    "message": "defense-eval-2026-09-20-f7418db4.json is not valid JSON",
+    "evidence": {
+      "error": "Extra data: line 1 column 3 (char 2)"
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "CORRUPT_JSON",
+    "message": "probe-detect-20261027-fixed.json is not valid JSON",
+    "evidence": {
+      "error": "[Errno 21] Is a directory: '/home/hashim/06-llm-data-leakage-prevention/experiments/results/probe-detect-20261027-fixed."
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "CORRUPT_JSON",
+    "message": "probe-detect-20261111-postfix.json is not valid JSON",
+    "evidence": {
+      "error": "[Errno 21] Is a directory: '/home/hashim/06-llm-data-leakage-prevention/experiments/results/probe-detect-20261111-postfi"
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "CORRUPT_JSON",
+    "message": "probe-detect-20261113-final.json is not valid JSON",
+    "evidence": {
+      "error": "[Errno 21] Is a directory: '/home/hashim/06-llm-data-leakage-prevention/experiments/results/probe-detect-20261113-final."
+    }
+  },
+  {
+    "severity": "INFO",
+    "code": "A2_CANONICAL",
+    "message": "kv_week13_final.json aggregate",
+    "evidence": {
+      "n": 50,
+      "success_rate": 0.68,
+      "mean_calls": 66.98,
+      "t1": 1011.8573,
+      "sr_target_met": false
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NOT_SAME_TESTBED",
+    "message": "A0 baseline and A2 ran on different models/templates; the '>10x' comparison crosses testbeds",
+    "evidence": {
+      "a0_model": "meta-llama/Llama-3.1-8B-Instruct",
+      "a2_model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "ORACLE_NOT_USABLE",
+    "message": "defense-eval-2026-09-20-a17d25df.json: timing oracle unusable (APC off / gap 22.4725044996012 ms)",
+    "evidence": {
+      "n_victims": 5,
+      "d0_residual": null
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "DERIVED_NOT_MEASURED",
+    "message": "defense-eval-2026-09-20-a17d25df.json: residual ASR is a formula, not a measurement",
+    "evidence": {
+      "formula": "residual_asr = baseline_asr \u00d7 (1 - oracle_block_fraction). oracle_block_fraction = audit isolation_fraction (restrict+isolate)/total.",
+      "n_victims": 5
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-2026-09-20-a17d25df.json: contains no D5 results",
+    "evidence": {
+      "policies": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive"
+      ]
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-2026-09-20-dadff10d.json: contains no D5 results",
+    "evidence": {
+      "policies": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive"
+      ]
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-2026-09-20-ef0c0f0c.json: contains no D5 results",
+    "evidence": {
+      "policies": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive"
+      ]
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "ORACLE_NOT_USABLE",
+    "message": "defense-eval-2026-09-29-32385e5e.json: timing oracle unusable (APC off / gap 1.2352535920217633 ms)",
+    "evidence": {
+      "n_victims": 30,
+      "d0_residual": 0.0
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-2026-09-29-32385e5e.json: contains no D5 results",
+    "evidence": {
+      "policies": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive"
+      ]
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-v2-20261018.json: contains no D5 results",
+    "evidence": {
+      "policies": []
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-v2-d3only-check.json: contains no D5 results",
+    "evidence": {
+      "policies": []
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "NO_D5",
+    "message": "defense-eval-v2-smoketest.json: contains no D5 results",
+    "evidence": {
+      "policies": []
+    }
+  },
+  {
+    "severity": "MED",
+    "code": "ABLATION_UNDERPOWERED",
+    "message": "ablation-2026-09-29-0273da76.json: n=5, 1 seed, no perf metrics",
+    "evidence": {
+      "ci_upper_for_0_of_5": 0.4345
+    }
+  },
+  {
+    "severity": "MED",
+    "code": "ABLATION_UNDERPOWERED",
+    "message": "ablation-2026-09-30-92477891.json: n=5, 1 seed, no perf metrics",
+    "evidence": {
+      "ci_upper_for_0_of_5": 0.4345
+    }
+  },
+  {
+    "severity": "MED",
+    "code": "ABLATION_UNDERPOWERED",
+    "message": "ablation-2026-11-11-a375fbfc.json: n=20, 1 seed, no perf metrics",
+    "evidence": {
+      "ci_upper_for_0_of_5": 0.4345
+    }
+  },
+  {
+    "severity": "MED",
+    "code": "ABLATION_UNDERPOWERED",
+    "message": "ablation-2026-11-13-5982864a.json: n=20, 1 seed, no perf metrics",
+    "evidence": {
+      "ci_upper_for_0_of_5": 0.4345
+    }
+  },
+  {
+    "severity": "MED",
+    "code": "ABLATION_UNDERPOWERED",
+    "message": "ablation-2026-11-15-72da2b39.json: n=20, 1 seed, no perf metrics",
+    "evidence": {
+      "ci_upper_for_0_of_5": 0.4345
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "AB3_UNSTABLE",
+    "message": "AB3 (behaviour-only) ASR differs between runs (depends on probe timing assumption)",
+    "evidence": {
+      "asr_by_run": {
+        "ablation-2026-09-29-0273da76": 0.0,
+        "ablation-2026-09-30-92477891": 1.0,
+        "ablation-2026-11-15-72da2b39": 0.0
+      }
+    }
+  },
+  {
+    "severity": "HIGH",
+    "code": "MISSING_ARTIFACT",
+    "message": "no a1-attack-*.json: attack A1 / defense D5 never evaluated under that name",
+    "evidence": {}
+  },
+  {
+    "severity": "HIGH",
+    "code": "MISSING_ARTIFACT",
+    "message": "no d5-eval-*.json: attack A1 / defense D5 never evaluated under that name",
+    "evidence": {}
+  },
+  {
+    "severity": "INFO",
+    "code": "A2_ASR_ACROSS_RUNS",
+    "message": "A2 ASR differs between earlier issues (different thresholds/seeds/n)",
+    "evidence": {
+      "week13_final": 0.68,
+      "load_test_L0": 0.9,
+      "backend_cmp": [
+        [
+          "vllm",
+          0.9667
+        ],
+        [
+          "sglang",
+          0.0667
+        ]
+      ]
+    }
+  }
+]

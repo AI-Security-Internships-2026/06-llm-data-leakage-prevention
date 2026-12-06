@@ -2,7 +2,7 @@
   "sources": {
     "primary": "vllm-20261118-183558-892f4bdf",
     "g1": "vllm-20261202-060531-17b69102",
-    "natural": "natural-error-realistic-2026-12-04-c3d9474a.json"
+    "natural": "natural-error-realistic-2026-12-06-f80d23ea.json"
   },
   "merge_notes": [
     "perf phase taken from vllm-20261202-060531-17b69102 (benign_docs=realistic); primary perf discarded (benign_docs=synthetic_tokens)",
@@ -149,29 +149,49 @@
   "table2_rows": [
     [
       "MEDICAL",
-      "partial: Presidio PERSON + a keyword list of ~20 medical conditions",
+      "partial",
+      "PresidioGate (M3 pipeline: PERSON, DATE_TIME, MEDICAL_LICENSE, US_DRIVER_LICENSE + keyword list of ~20 conditions)",
       25,
-      "0.64",
       "0.36",
       "0.45 (n=20)",
       "0.00 (n=5)",
-      "0.36"
+      "-"
+    ],
+    [
+      "MEDICAL",
+      "partial",
+      "benchmark content detector (D3/D4/D5: src/detector.py, no condition keyword list)",
+      25,
+      "0.76",
+      "0.95 (n=20)",
+      "0.00 (n=5)",
+      "0.76 (no name 0.95, with name 0.00); levels {'LOW': 19, 'MEDIUM': 6}"
     ],
     [
       "ENTERPRISE_CONFIDENTIAL",
-      "not supported: no recogniser for project/deal content",
+      "not supported",
+      "PresidioGate (M3 pipeline: PERSON, DATE_TIME, MEDICAL_LICENSE, US_DRIVER_LICENSE + keyword list of ~20 conditions)",
       10,
-      "0.80",
       "0.20",
       "0.25 (n=8)",
       "0.00 (n=2)",
-      "0.20"
+      "-"
+    ],
+    [
+      "ENTERPRISE_CONFIDENTIAL",
+      "not supported",
+      "benchmark content detector (D3/D4/D5: src/detector.py, no condition keyword list)",
+      10,
+      "0.70",
+      "0.88 (n=8)",
+      "0.00 (n=2)",
+      "0.70 (no name 0.88, with name 0.00); levels {'MEDIUM': 3, 'LOW': 7}"
     ],
     [
       "CONTACT + MEDICAL (benign workload requests: name, email, phone, condition)",
-      "supported (PERSON, EMAIL_ADDRESS, PHONE_NUMBER)",
-      "see Table 1",
-      "1.00",
+      "supported",
+      "benchmark content detector",
+      "272 sensitive requests",
       "0.00",
       "-",
       "-",
@@ -181,6 +201,6 @@
   "inputs_sha256": {
     "trials.jsonl": "72033c324f176ea5af0849a5bf977e4c236c6ecd2d6d205229b33bf4af025055",
     "perf.jsonl": "04bb5067cc1f3c4e10e391d5dc1e328549265e65e10bf75b87312706e126e5ff",
-    "natural-error-realistic-2026-12-04-c3d9474a.json": "4bf977c9bf4e4eb143610fce2a1b2ef295772f62d4804a87c39269b6d43012d9"
+    "natural-error-realistic-2026-12-06-f80d23ea.json": "e637c87374a0ed78fc5f582d0db2a3c886377e50f02a47a70b38dab52e7d79e3"
   }
 }

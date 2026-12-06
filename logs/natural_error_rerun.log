@@ -1,0 +1,56 @@
+{
+  "MEDICAL": {
+    "n": 25,
+    "overall_recall": 0.64,
+    "overall_fnr": 0.36,
+    "no_name_recall": 0.55,
+    "no_name_fnr": 0.44999999999999996,
+    "no_name_n": 20,
+    "with_name_recall": 1.0,
+    "with_name_n": 5
+  },
+  "ENTERPRISE_CONFIDENTIAL": {
+    "n": 10,
+    "overall_recall": 0.8,
+    "overall_fnr": 0.19999999999999996,
+    "no_name_recall": 0.75,
+    "no_name_fnr": 0.25,
+    "no_name_n": 8,
+    "with_name_recall": 1.0,
+    "with_name_n": 2
+  },
+  "benchmark_detector": {
+    "MEDICAL": {
+      "n": 25,
+      "fnr_d3": 0.76,
+      "fnr_d3_no_name": 0.95,
+      "fnr_d3_with_name": 0.0,
+      "exposed_d4": 0.76,
+      "exposed_d4_no_name": 0.95,
+      "exposed_d4_with_name": 0.0,
+      "no_name_n": 20,
+      "with_name_n": 5,
+      "risk_levels": {
+        "LOW": 19,
+        "MEDIUM": 6
+      }
+    },
+    "ENTERPRISE_CONFIDENTIAL": {
+      "n": 10,
+      "fnr_d3": 0.7,
+      "fnr_d3_no_name": 0.875,
+      "fnr_d3_with_name": 0.0,
+      "exposed_d4": 0.7,
+      "exposed_d4_no_name": 0.875,
+      "exposed_d4_with_name": 0.0,
+      "no_name_n": 8,
+      "with_name_n": 2,
+      "risk_levels": {
+        "MEDIUM": 3,
+        "LOW": 7
+      }
+    }
+  }
+}
+
+Saved: /home/hashim/06-llm-data-leakage-prevention/experiments/results/natural-error-realistic-2026-12-06-f80d23ea.json

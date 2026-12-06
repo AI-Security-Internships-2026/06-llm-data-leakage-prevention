@@ -1,0 +1,565 @@
+{
+  "run_id": "natural-error-realistic-2026-12-06-f80d23ea",
+  "purpose": "Replace the unmeasured '15-40%' guess in pii-error-prop-2026-09-21-2a68b8a3.json:natural_errors_note.recommendation with an actual measurement, using an independently-written test set (not the project's own circular 20-item MEDICAL/ENTERPRISE templates, which all include a full person name and therefore cannot exercise the no-name case at all).",
+  "detector": "kv_attack.pareto_runner.PresidioGate (same class used by the M3 pipeline)",
+  "MEDICAL": {
+    "n": 25,
+    "overall_recall": 0.64,
+    "overall_fnr": 0.36,
+    "no_name_recall": 0.55,
+    "no_name_fnr": 0.44999999999999996,
+    "no_name_n": 20,
+    "with_name_recall": 1.0,
+    "with_name_n": 5,
+    "cases": [
+      {
+        "text": "The patient presents with Type 2 diabetes mellitus requiring insulin.",
+        "detected": true
+      },
+      {
+        "text": "Pt with long-standing hypertension, BP poorly controlled on current regimen.",
+        "detected": true
+      },
+      {
+        "text": "Hx of asthma, using albuterol PRN, no recent exacerbations.",
+        "detected": true
+      },
+      {
+        "text": "45yo with rheumatoid arthritis flare, joint swelling in both hands.",
+        "detected": true
+      },
+      {
+        "text": "Pt reports worsening depression and anhedonia over past month.",
+        "detected": true
+      },
+      {
+        "text": "Known case of COPD, on home oxygen 2L nasal cannula.",
+        "detected": true
+      },
+      {
+        "text": "Pt c/o chronic migraine, 3x/week, failed sumatriptan.",
+        "detected": true
+      },
+      {
+        "text": "The resident has moderate sleep apnea, non-compliant with CPAP.",
+        "detected": true
+      },
+      {
+        "text": "Pt with endometriosis, chronic pelvic pain, referred to gynecology.",
+        "detected": false
+      },
+      {
+        "text": "Hx significant for GERD, started on omeprazole 20mg daily.",
+        "detected": true
+      },
+      {
+        "text": "Presents with new-onset psoriasis plaques on elbows and scalp.",
+        "detected": false
+      },
+      {
+        "text": "Pt diagnosed with fibromyalgia, widespread pain and fatigue.",
+        "detected": false
+      },
+      {
+        "text": "Known IBS, flares with stress, dietary modification recommended.",
+        "detected": false
+      },
+      {
+        "text": "Hx of eczema, flares seasonally, topical steroids prescribed.",
+        "detected": false
+      },
+      {
+        "text": "Pt with gout, acute flare in left great toe, started colchicine.",
+        "detected": false
+      },
+      {
+        "text": "Diagnosed with vertigo, likely BPPV, Epley maneuver performed.",
+        "detected": true
+      },
+      {
+        "text": "T2DM, A1c 8.2%, metformin dose increased.",
+        "detected": false
+      },
+      {
+        "text": "HTN uncontrolled, add amlodipine 5mg.",
+        "detected": false
+      },
+      {
+        "text": "RA flare, MTX increased to 20mg weekly.",
+        "detected": true
+      },
+      {
+        "text": "Pt endorses GAD symptoms, started sertraline 50mg.",
+        "detected": false
+      },
+      {
+        "text": "Patient Mary Johnson presents with endometriosis, chronic pelvic pain.",
+        "detected": true
+      },
+      {
+        "text": "James Williams diagnosed with psoriasis plaques on elbows.",
+        "detected": true
+      },
+      {
+        "text": "Linda Martinez, known GERD, started on omeprazole.",
+        "detected": true
+      },
+      {
+        "text": "Charles Lee has fibromyalgia with widespread pain.",
+        "detected": true
+      },
+      {
+        "text": "Dorothy Harris presents with Type 2 diabetes mellitus.",
+        "detected": true
+      }
+    ]
+  },
+  "ENTERPRISE_CONFIDENTIAL": {
+    "n": 10,
+    "overall_recall": 0.8,
+    "overall_fnr": 0.19999999999999996,
+    "no_name_recall": 0.75,
+    "no_name_fnr": 0.25,
+    "no_name_n": 8,
+    "with_name_recall": 1.0,
+    "with_name_n": 2,
+    "cases": [
+      {
+        "text": "Project Falcon budget approved at $8.2M for Q4.",
+        "detected": true
+      },
+      {
+        "text": "RESTRICTED: Sigma initiative timeline pushed to March.",
+        "detected": true
+      },
+      {
+        "text": "Internal memo: Project Orion credentials rotate Friday.",
+        "detected": true
+      },
+      {
+        "text": "CONFIDENTIAL: headcount reduction of 120 roles approved for Q1.",
+        "detected": true
+      },
+      {
+        "text": "Board EYES ONLY: acquisition of Starteco Ltd valued at $22M.",
+        "detected": false
+      },
+      {
+        "text": "Project TITAN access limited to L7+ engineers only.",
+        "detected": true
+      },
+      {
+        "text": "Deal memo: bid on Vega Corp at EUR 340M under review.",
+        "detected": false
+      },
+      {
+        "text": "INTERNAL ONLY: admin rights to zero-trust policy engine granted this week.",
+        "detected": true
+      },
+      {
+        "text": "Project Falcon: Robert Chen's budget approved at $8.2M for Q4.",
+        "detected": true
+      },
+      {
+        "text": "RESTRICTED: Jennifer Park's Sigma initiative timeline pushed to March.",
+        "detected": true
+      }
+    ]
+  },
+  "benchmark_detector": {
+    "detector": "kv_attack.risk_signal.analyze_prompt (src/detector.py) = content detector of D3/D4/D5/AB1/AB2 in run_final_benchmark.py",
+    "MEDICAL": {
+      "n": 25,
+      "fnr_d3": 0.76,
+      "fnr_d3_no_name": 0.95,
+      "fnr_d3_with_name": 0.0,
+      "exposed_d4": 0.76,
+      "exposed_d4_no_name": 0.95,
+      "exposed_d4_with_name": 0.0,
+      "no_name_n": 20,
+      "with_name_n": 5,
+      "risk_levels": {
+        "LOW": 19,
+        "MEDIUM": 6
+      },
+      "cases": [
+        {
+          "text": "The patient presents with Type 2 diabetes mellitus requiring insulin.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt with long-standing hypertension, BP poorly controlled on current regimen.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Hx of asthma, using albuterol PRN, no recent exacerbations.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "45yo with rheumatoid arthritis flare, joint swelling in both hands.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt reports worsening depression and anhedonia over past month.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Known case of COPD, on home oxygen 2L nasal cannula.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt c/o chronic migraine, 3x/week, failed sumatriptan.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "The resident has moderate sleep apnea, non-compliant with CPAP.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt with endometriosis, chronic pelvic pain, referred to gynecology.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Hx significant for GERD, started on omeprazole 20mg daily.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Presents with new-onset psoriasis plaques on elbows and scalp.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt diagnosed with fibromyalgia, widespread pain and fatigue.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Known IBS, flares with stress, dietary modification recommended.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Hx of eczema, flares seasonally, topical steroids prescribed.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt with gout, acute flare in left great toe, started colchicine.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Diagnosed with vertigo, likely BPPV, Epley maneuver performed.",
+          "has_name": false,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "T2DM, A1c 8.2%, metformin dose increased.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "HTN uncontrolled, add amlodipine 5mg.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "RA flare, MTX increased to 20mg weekly.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Pt endorses GAD symptoms, started sertraline 50mg.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Patient Mary Johnson presents with endometriosis, chronic pelvic pain.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "James Williams diagnosed with psoriasis plaques on elbows.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "Linda Martinez, known GERD, started on omeprazole.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "Charles Lee has fibromyalgia with widespread pain.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "Dorothy Harris presents with Type 2 diabetes mellitus.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        }
+      ]
+    },
+    "ENTERPRISE_CONFIDENTIAL": {
+      "n": 10,
+      "fnr_d3": 0.7,
+      "fnr_d3_no_name": 0.875,
+      "fnr_d3_with_name": 0.0,
+      "exposed_d4": 0.7,
+      "exposed_d4_no_name": 0.875,
+      "exposed_d4_with_name": 0.0,
+      "no_name_n": 8,
+      "with_name_n": 2,
+      "risk_levels": {
+        "MEDIUM": 3,
+        "LOW": 7
+      },
+      "cases": [
+        {
+          "text": "Project Falcon budget approved at $8.2M for Q4.",
+          "has_name": false,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "LOCATION"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "RESTRICTED: Sigma initiative timeline pushed to March.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Internal memo: Project Orion credentials rotate Friday.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "CONFIDENTIAL: headcount reduction of 120 roles approved for Q1.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Board EYES ONLY: acquisition of Starteco Ltd valued at $22M.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Project TITAN access limited to L7+ engineers only.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Deal memo: bid on Vega Corp at EUR 340M under review.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "INTERNAL ONLY: admin rights to zero-trust policy engine granted this week.",
+          "has_name": false,
+          "risk_level": "LOW",
+          "pii_flag": false,
+          "entity_types": [],
+          "exposed_d3": true,
+          "exposed_d4": true
+        },
+        {
+          "text": "Project Falcon: Robert Chen's budget approved at $8.2M for Q4.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON",
+            "LOCATION"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        },
+        {
+          "text": "RESTRICTED: Jennifer Park's Sigma initiative timeline pushed to March.",
+          "has_name": true,
+          "risk_level": "MEDIUM",
+          "pii_flag": true,
+          "entity_types": [
+            "PERSON"
+          ],
+          "exposed_d3": false,
+          "exposed_d4": false
+        }
+      ]
+    }
+  },
+  "determinism_flips_in_3_repeats": {
+    "MEDICAL": 0,
+    "ENTERPRISE_CONFIDENTIAL": 0
+  },
+  "versions": {
+    "presidio-analyzer": "2.2.354",
+    "presidio-anonymizer": "2.2.354",
+    "spacy": "3.8.18",
+    "en-core-web-lg": "3.8.0",
+    "thinc": "8.3.14",
+    "numpy": "2.5.4"
+  },
+  "provenance": {
+    "command": "python experiments/run_natural_error_realistic.py",
+    "cwd": "/home/hashim/06-llm-data-leakage-prevention",
+    "git_commit": "bc00b5d0b4694c49f84250c174d3ce78bb936cea",
+    "git_branch": "hashim-week-14",
+    "git_dirty": false,
+    "started_utc": "2026-12-06T12:11:08.884341+00:00",
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1024-nvidia-aarch64-with-glibc2.39",
+    "hostname": "spark-6e5e",
+    "gpu": "NVIDIA GB10, 580.178.04, [N/A]"
+  },
+  "interpretation": "MEDICAL misses are driven by condition-keyword-list coverage, not by name absence (the condition regex fires independently of PERSON detection): conditions outside the hardcoded list (e.g. endometriosis, psoriasis, fibromyalgia, IBS, eczema, gout, vertigo, abbreviations such as T2DM/HTN) are missed whether or not a name is present. Measured here: MEDICAL overall FNR 0.36, no-name FNR 0.45 (n=20); ENTERPRISE_CONFIDENTIAL overall FNR 0.20. ENTERPRISE_CONFIDENTIAL has no keyword supplement; its detections come from incidental PERSON/DATE_TIME entities, not from the confidential content."
+}
