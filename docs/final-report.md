@@ -662,3 +662,4 @@ Exact commands for every run and generator: `docs/RUNBOOK_reruns.md`. Summary:
 | Final Figures 1-8, Tables I-VIII, acceptance | `python experiments/reproduce_paper.py --run-dir experiments/results/final/vllm-20261118-183558-892f4bdf --run-dir experiments/results/final/sglang-20261205-090839-ec174520 --supplement experiments/results/final/vllm-20261202-060531-17b69102` |
 | Paper numbers | `python experiments/generate_paper_numbers.py` |
 | Check every number of the claim matrix against the data | `python experiments/check_claim_matrix.py --strict` |
+| Artifacts, sample counts, model ids, analytical labels, EERQ naming | `python experiments/check_consistency.py --strict` |

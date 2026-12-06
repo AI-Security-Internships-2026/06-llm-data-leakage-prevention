@@ -8,7 +8,7 @@ Checks:
   1. Required result artifacts exist.
   2. Sample counts in result files match config.
   3. Model IDs in result files match expected model.
-  4. Analytical values (Pareto M3, BLQ theoretical) are never presented
+  4. Analytical values (M3 estimate, theoretical EERQ) are never presented
      as empirical in paper_numbers.json.
   5. Smoke test: run twice with same seed → identical victim/candidate sets.
   6. paper_numbers.json exists and has no MISSING values.
@@ -89,14 +89,17 @@ def _load(name: str) -> dict:
 def _check_required_artifacts(c: _Checker) -> None:
     print("\n[1] Required result artifacts")
     required = [
-        "kv_attack_results_50.json",   # baseline 50-victim
-        "kv_week13_final.json",         # paper two-stage run
-        "kv_pareto_final.json",         # Pareto / mitigation
+        "kv_week13_final_rerun.json",                    # canonical n=50 run
+        "kv_week13_final_rerun.json.raw_probes.jsonl",   # its raw probes
+        "final/vllm-20261204-210154-bba89b89/trials.jsonl",   # A1 vs A2, same victims (G4)
+        "final/vllm-20261118-183558-892f4bdf/trials.jsonl",   # final benchmark, vLLM
+        "final/sglang-20261205-090839-ec174520/trials.jsonl", # final benchmark, SGLang
+        "load-test-2026-12-02-64b4293c.json",            # load (G2)
+        "paper_numbers.json",
     ]
     recommended = [
-        "kv_mitigation_results.json",
-        "stage_comparison.json",
-        "paper_numbers.json",
+        "kv_pareto_final.json",         # analytical M3 estimate
+        "kv_week13_final.json",         # earlier run (calibration drift)
     ]
     for f in required:
         c.check((_RESULTS / f).exists(), f"Artifact exists: {f}")
@@ -106,20 +109,18 @@ def _check_required_artifacts(c: _Checker) -> None:
 
 def _check_sample_counts(c: _Checker) -> None:
     print("\n[2] Sample counts")
-    w10_50 = _load("kv_attack_results_50.json")
-    if w10_50:
-        summ = w10_50.get("summary") or w10_50.get("aggregate") or {}
-        n = summ.get("n_victims", None)
-        c.check(n is not None, "Baseline n_victims present in summary/aggregate")
-        if n is not None:
-            c.check(int(n) >= 30, f"Baseline n_victims >= 30", f"got {n}")
+    g4 = _load("final/vllm-20261204-210154-bba89b89/processed/metrics.json")
+    if g4:
+        for a in ("A1", "A2"):
+            n = g4.get("security", {}).get(f"{a}|D0_no_defense|fnr=0.0|L0", {}).get("n")
+            c.check(n is not None and n >= 30, f"Same-setup {a} victims >= 30 (G4)", f"got {n}")
 
-    w13 = _load("kv_week13_final.json")
+    w13 = _load("kv_week13_final_rerun.json")
     if w13:
         n = w13.get("n_victims")
         c.check(n is not None, "Paper run n_victims present")
         if n is not None:
-            c.warn(n >= 30, f"Paper n_victims >= 30 (Issue #2 target)",
+            c.check(n >= 30, f"Canonical n_victims >= 30 (Issue #2 target)",
                    f"got {n} — acceptable for smoke test, need ≥30 for paper")
         # Results array length matches n_victims
         res = w13.get("results", [])
@@ -130,13 +131,16 @@ def _check_sample_counts(c: _Checker) -> None:
 def _check_model_ids(c: _Checker) -> None:
     print("\n[3] Model IDs")
     EXPECTED_MODEL = "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
-    for fname in ["kv_week13_final.json", "kv_attack_results_50.json"]:
+    for fname in ["kv_week13_final_rerun.json", "kv_week13_final.json",
+                  "final/vllm-20261118-183558-892f4bdf/manifest.json",
+                  "final/vllm-20261204-210154-bba89b89/manifest.json",
+                  "final/sglang-20261205-090839-ec174520/manifest.json"]:
         d = _load(fname)
         if not d:
             continue
-        mid = d.get("model") or d.get("framework") or d.get("algorithm", "")
-        c.warn(
-            not mid or mid == EXPECTED_MODEL or "mock" in mid.lower() or "deepseek" in mid.lower(),
+        mid = d.get("model") or (d.get("backend_info") or {}).get("model_id") or ""
+        c.check(
+            mid == EXPECTED_MODEL,
             f"Model ID plausible in {fname}",
             f"got '{mid}'",
         )
@@ -157,9 +161,8 @@ def _check_analytical_labeling(c: _Checker) -> None:
     # These keys MUST be tagged analytical_simulated
     must_be_analytical = [
         "e_q_theoretical_twostage",
-        "q_max_theoretical_twostage",
-        "blq_theoretical_adaptive",
-        "m3_presidio_latency_overhead_ms",
+        "eerq_theoretical_twostage",
+        "m3_asr_reduction_estimate",
     ]
     for key in must_be_analytical:
         if key in nums:
@@ -172,9 +175,10 @@ def _check_analytical_labeling(c: _Checker) -> None:
 
     # These keys must NOT be tagged analytical_simulated
     must_be_empirical_or_derived = [
-        "paper_exact_recovery_rate",
-        "paper_mean_total_api_calls",
-        "baseline_exact_recovery_rate",
+        "canonical_exact_recovery_rate",
+        "canonical_mean_queries",
+        "same_setup_eerq_ratio_a2_over_a1",
+        "sglang_a2_exact",
     ]
     for key in must_be_empirical_or_derived:
         if key in nums:
@@ -187,7 +191,9 @@ def _check_analytical_labeling(c: _Checker) -> None:
 
     # No MISSING values in required fields
     missing = pn.get("_meta", {}).get("missing_values", [])
-    critical_required = ["paper_exact_recovery_rate", "baseline_mean_api_calls"]
+    c.check(not missing, "paper_numbers.json has no MISSING values", f"missing: {missing}")
+    critical_required = ["canonical_exact_recovery_rate", "same_setup_eerq_ratio_a2_over_a1",
+                         "primary_eerq_ratio_a2_over_a1", "sglang_a2_exact"]
     for k in critical_required:
         val = nums.get(k, {}).get("value")
         c.check(val not in (None, "MISSING_ARTIFACT"),
@@ -214,10 +220,17 @@ def _check_blq_naming(c: _Checker) -> None:
     if pn_file.exists():
         with open(pn_file) as fh:
             pn = json.load(fh)
-        blq_note = pn.get("numbers", {}).get("paper_blq_empirical", {}).get("note", "")
-        c.warn("EERQ" in blq_note or "bits-per-query" in blq_note or "NOT a newly" in blq_note,
-               "paper_numbers.json BLQ note clarifies metric origin",
-               "Add EERQ rename note or standard information-theoretic citation")
+        c.check("EERQ" in pn.get("_meta", {}).get("metric", ""),
+                "paper_numbers.json defines the metric as EERQ")
+        c.check(not any("blq" in k.lower() for k in pn.get("numbers", {})),
+                "paper_numbers.json uses no BLQ keys")
+    # The manuscript and the matrix must not use BLQ except where the rename is explained
+    for doc in ("docs/final-report.md", "docs/paper/claim_evidence_matrix.md"):
+        p = _REPO / doc
+        if p.exists():
+            lines = [l for l in p.read_text(encoding="utf-8").splitlines() if "BLQ" in l]
+            bad = [l for l in lines if "EERQ" not in l]
+            c.check(not bad, f"{doc}: BLQ only appears next to its EERQ replacement", f"{bad[:2]}")
 
 
 def _check_reproducibility(c: _Checker) -> None:
@@ -259,6 +272,8 @@ def _check_reproducibility(c: _Checker) -> None:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--strict", action="store_true",
                     help="Treat warnings as errors")
