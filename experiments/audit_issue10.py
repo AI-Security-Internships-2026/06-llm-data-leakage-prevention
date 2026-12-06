@@ -63,7 +63,12 @@ for p in sorted(R.glob("ablation-*.json")):
     ab.append(d)
     if d["n_victims"] < 30: add("MED", "ABLATION_UNDERPOWERED", f"{p.name}: n={d['n_victims']}, 1 seed, no perf metrics", ci_upper_for_0_of_5=0.4345)
 if len(ab) >= 2:
-    a3 = {x["run_id"]: [r for r in x["results"] if r["condition"].startswith("AB3")][0]["asr"] for x in ab}
+    # Some ablation files have no AB3 row; skip them instead of crashing.
+    a3 = {}
+    for x in ab:
+        rows = [r for r in x.get("results", []) if str(r.get("condition", "")).startswith("AB3")]
+        if rows:
+            a3[x["run_id"]] = rows[0]["asr"]
     if len(set(a3.values())) > 1:
         add("HIGH", "AB3_UNSTABLE", "AB3 (behaviour-only) ASR differs between runs (depends on probe timing assumption)", asr_by_run=a3)
 

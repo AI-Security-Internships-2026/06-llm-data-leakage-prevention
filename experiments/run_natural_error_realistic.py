@@ -121,6 +121,42 @@ def _run(gate: PresidioGate, cases, has_name_idx: int) -> dict:
     }
 
 
+def _run_benchmark_detector(cases, has_name_idx: int) -> dict:
+    """Same cases through the content detector the final-benchmark defenses use
+    (kv_attack.risk_signal.analyze_prompt = defended_serving.presidio_risk, src/detector.py).
+
+    A request is EXPOSED (its prefix is shared across tenants) when
+      D3: no PII entity is reported (pii_flag False)          -> SHARE
+      D4/D5 content path: risk level LOW or CLEAN              -> SHARE
+    (MEDIUM -> RESTRICT = tenant salt and HIGH -> ISOLATE both keep it away from another tenant)."""
+    from kv_attack.risk_signal import analyze_prompt
+    rows = []
+    for c in cases:
+        s = analyze_prompt(c[0])
+        rows.append({"text": c[0], "has_name": bool(c[has_name_idx]), "risk_level": s.risk_level,
+                     "pii_flag": bool(s.pii_flag), "entity_types": list(s.entity_types),
+                     "exposed_d3": not s.pii_flag,
+                     "exposed_d4": s.risk_level in ("LOW", "CLEAN")})
+
+    def rate(key, subset):
+        return (sum(r[key] for r in subset) / len(subset)) if subset else None
+    no_name = [r for r in rows if not r["has_name"]]
+    with_name = [r for r in rows if r["has_name"]]
+    levels = {}
+    for r in rows:
+        levels[r["risk_level"]] = levels.get(r["risk_level"], 0) + 1
+    return {
+        "n": len(rows),
+        "fnr_d3": rate("exposed_d3", rows), "fnr_d3_no_name": rate("exposed_d3", no_name),
+        "fnr_d3_with_name": rate("exposed_d3", with_name),
+        "exposed_d4": rate("exposed_d4", rows), "exposed_d4_no_name": rate("exposed_d4", no_name),
+        "exposed_d4_with_name": rate("exposed_d4", with_name),
+        "no_name_n": len(no_name), "with_name_n": len(with_name),
+        "risk_levels": levels,
+        "cases": rows,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=None)
@@ -134,6 +170,10 @@ def main() -> int:
     # membership; their no-name / with-name numbers are therefore mislabelled.
     medical = _run(gate, MEDICAL_CASES, 2)
     enterprise = _run(gate, ENTERPRISE_CASES, 1)
+    # the detector actually used by D3/D4/D5 in the final benchmark (different entity set,
+    # no medical keyword list) -- measured on the same cases
+    bench = {"MEDICAL": _run_benchmark_detector(MEDICAL_CASES, 2),
+             "ENTERPRISE_CONFIDENTIAL": _run_benchmark_detector(ENTERPRISE_CASES, 1)}
 
     # determinism check: re-run every case twice more and count verdict flips
     flips = {}
@@ -163,6 +203,10 @@ def main() -> int:
         "detector": "kv_attack.pareto_runner.PresidioGate (same class used by the M3 pipeline)",
         "MEDICAL": medical,
         "ENTERPRISE_CONFIDENTIAL": enterprise,
+        "benchmark_detector": {
+            "detector": "kv_attack.risk_signal.analyze_prompt (src/detector.py) = content detector of "
+                        "D3/D4/D5/AB1/AB2 in run_final_benchmark.py",
+            **bench},
         "determinism_flips_in_3_repeats": flips,
         "versions": versions,
         "provenance": run_provenance(),
@@ -181,6 +225,8 @@ def main() -> int:
     print(json.dumps({
         "MEDICAL": {k: v for k, v in medical.items() if k != "cases"},
         "ENTERPRISE_CONFIDENTIAL": {k: v for k, v in enterprise.items() if k != "cases"},
+        "benchmark_detector": {cat: {k: v for k, v in d.items() if k != "cases"}
+                               for cat, d in bench.items()},
     }, indent=2))
 
     out_path = Path(args.out) if args.out else (

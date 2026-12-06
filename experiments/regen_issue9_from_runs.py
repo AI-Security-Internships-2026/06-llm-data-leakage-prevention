@@ -199,30 +199,43 @@ def main():
     # Table 2: natural errors by category
     nat = json.loads(Path(a.natural).read_text())
     rows2 = []
-    for cat, sup in (("MEDICAL", "partial: Presidio PERSON + a keyword list of ~20 medical conditions"),
-                     ("ENTERPRISE_CONFIDENTIAL", "not supported: no recogniser for project/deal content")):
+    bench = nat.get("benchmark_detector")
+
+    def f2(x):
+        return "n/a" if x is None else f"{x:.2f}"
+    for cat, sup in (("MEDICAL", "partial"), ("ENTERPRISE_CONFIDENTIAL", "not supported")):
         v = nat[cat]
-        rows2.append((cat, sup, v["n"], f"{v['overall_recall']:.2f}", f"{v['overall_fnr']:.2f}",
-                      f"{v['no_name_fnr']:.2f} (n={v['no_name_n']})",
-                      f"{1 - v['with_name_recall']:.2f} (n={v['with_name_n']})",
-                      f"{v['overall_fnr']:.2f}"))
+        rows2.append((cat, sup, "PresidioGate (M3 pipeline: PERSON, DATE_TIME, MEDICAL_LICENSE, "
+                      "US_DRIVER_LICENSE + keyword list of ~20 conditions)", v["n"],
+                      f2(v['overall_fnr']), f"{f2(v['no_name_fnr'])} (n={v['no_name_n']})",
+                      f"{f2(1 - v['with_name_recall'])} (n={v['with_name_n']})", "-"))
+        if bench:
+            b = bench[cat]
+            rows2.append((cat, sup, "benchmark content detector (D3/D4/D5: src/detector.py, no condition "
+                          "keyword list)", b["n"], f2(b["fnr_d3"]),
+                          f"{f2(b['fnr_d3_no_name'])} (n={b['no_name_n']})",
+                          f"{f2(b['fnr_d3_with_name'])} (n={b['with_name_n']})",
+                          f"{f2(b['exposed_d4'])} (no name {f2(b['exposed_d4_no_name'])}, "
+                          f"with name {f2(b['exposed_d4_with_name'])}); levels {b['risk_levels']}"))
     benign_sens = perf.get(M.perf_key("D4_risk_adaptive", "L0"))
     rows2.append(("CONTACT + MEDICAL (benign workload requests: name, email, phone, condition)",
-                  "supported (PERSON, EMAIL_ADDRESS, PHONE_NUMBER)", "see Table 1",
-                  f"{1 - benign_sens['sensitive_share_rate']:.2f}" if benign_sens else "n/a",
-                  f"{benign_sens['sensitive_share_rate']:.2f}" if benign_sens else "n/a", "-", "-",
-                  f"{benign_sens['sensitive_share_rate']:.2f}" if benign_sens else "n/a"))
-    hdr2 = ["Category", "Presidio support", "n", "Recall", "FNR", "FNR without a name", "FNR with a name",
-            "Exposed share (= FNR: a missed request is SHARED and, per Fig 1/3, leaks)"]
+                  "supported", "benchmark content detector", "272 sensitive requests",
+                  f2(benign_sens['sensitive_share_rate']) if benign_sens else "n/a", "-", "-",
+                  f2(benign_sens['sensitive_share_rate']) if benign_sens else "n/a"))
+    hdr2 = ["Category", "Presidio support", "Detector", "n",
+            "FNR (no PII reported -> D3 shares)", "FNR without a name", "FNR with a name",
+            "Exposed under D4 (risk LOW/CLEAN -> shared)"]
     vers = nat.get("versions") or {}
+    note = ("" if bench else " **This file predates the benchmark-detector measurement: only PresidioGate "
+            "was measured, which is NOT the detector used by D3/D4/D5.**")
     (FIG / "issue9_table2_category_leakage.md").write_text(
         "## Issue 9 Table 2 - Natural detector errors by category\n\n| " + " | ".join(hdr2) + " |\n|"
         + "---|" * len(hdr2) + "\n" + "".join("| " + " | ".join(str(x) for x in r) + " |\n" for r in rows2)
-        + f"\nNatural errors: `{Path(a.natural).name}` (independently written test set, detector "
-        f"`PresidioGate`; versions {vers}; determinism flips in 3 repeats: "
-        f"{nat.get('determinism_flips_in_3_repeats')}). A missed request is treated by D3/D4 as LOW and "
-        "shared; the measured consequence of a miss on the victim's request is in Fig 1 / Fig 3 "
-        "(controlled sweep).\n")
+        + f"\nNatural errors: `{Path(a.natural).name}` (independently written test set; versions {vers}; "
+        f"determinism flips in 3 repeats (PresidioGate): {nat.get('determinism_flips_in_3_repeats')})."
+        + note + " A request that is shared is exposed to the cross-tenant attack exactly like an "
+        "injected miss (Fig 1 / Fig 3, controlled sweep). MEDIUM risk is RESTRICTED (tenant salt) by D4, "
+        "which also keeps it away from another tenant.\n")
 
     out["table1_rows"] = rows1
     out["table2_rows"] = rows2

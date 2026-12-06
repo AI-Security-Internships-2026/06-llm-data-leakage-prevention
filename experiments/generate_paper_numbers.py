@@ -2,22 +2,28 @@
 """
 experiments/generate_paper_numbers.py
 ======================================
-Issue #3 deliverable — extract every quantitative paper number from the
-saved result JSON/CSV files and write them to:
+Issue #18 (Issue 3) deliverable: extract every quantitative number used in
+docs/final-report.md from committed result files and write them to
 
     experiments/results/paper_numbers.json
 
-All values are tagged as one of:
-  "empirical"              — directly measured in an experiment
-  "derived_from_empirical" — computed from measured values (e.g., BLQ = H0/Q)
-  "analytical_simulated"   — derived analytically or from a simulation model
+Every value carries a tag:
+  "empirical"              measured directly in an experiment
+  "derived_from_empirical" computed from measured values (e.g. EERQ = H0 / mean Q)
+  "analytical_simulated"   analytical model / estimate, never a measurement
 
-Analytical / simulated values are NEVER presented as empirical measurements.
+No hand-typed fallbacks: if a source file is missing the value is
+"MISSING_ARTIFACT" and the script reports it.
+
+Efficiency metric: EERQ (expected entropy reduction per query)
+  EERQ = H0 / mean(Q), H0 = log2(2000) = 10.9658 bits.
+This is a ratio of means over all victims of a run. (The older "BLQ" name and
+its mean-of-ratios variant are no longer used.)
 
 Usage
 -----
   python experiments/generate_paper_numbers.py
-  python experiments/generate_paper_numbers.py --require-all   # fail if files missing
+  python experiments/generate_paper_numbers.py --require-all
 """
 
 from __future__ import annotations
@@ -28,323 +34,190 @@ import math
 import sys
 from pathlib import Path
 
-_REPO    = Path(__file__).resolve().parent.parent
+_REPO = Path(__file__).resolve().parent.parent
 _RESULTS = _REPO / "experiments" / "results"
+_FINAL = _RESULTS / "final"
+_FIGS = _REPO / "experiments" / "figures"
 
-MISSING  = "MISSING_ARTIFACT"
+MISSING = "MISSING_ARTIFACT"
+H0 = math.log2(2000)
+
+# Run ids used by the report (docs/final-report.md, run table)
+CANONICAL = "kv_week13_final_rerun.json"          # Issue 2 canonical n=50 run
+EARLIER = "kv_week13_final.json"                  # earlier n=50 run (drift failure)
+PRIMARY = "vllm-20261118-183558-892f4bdf"         # final benchmark, vLLM
+G1 = "vllm-20261202-060531-17b69102"              # defense perf, realistic benign docs
+G4 = "vllm-20261204-210154-bba89b89"              # A1 vs A2, same 30 victims
+G2 = "load-test-2026-12-02-64b4293c.json"         # load test
 
 
-def _load(name: str) -> dict:
-    p = _RESULTS / name
+def _load(p: Path):
     if not p.exists():
-        return {}
+        return None
     with open(p) as fh:
         return json.load(fh)
 
 
-def _safe_get(d: dict, *keys, default=None):
-    cur = d
-    for k in keys:
-        if not isinstance(cur, dict):
-            return default
-        cur = cur.get(k, default)
-        if cur is default:
-            return default
-    return cur
+def _metrics(run_id: str):
+    return _load(_FINAL / run_id / "processed" / "metrics.json")
+
+
+def _latest_sglang_run():
+    runs = sorted(d.name for d in _FINAL.glob("sglang-*")
+                  if (d / "processed" / "metrics.json").exists())
+    return runs[-1] if runs else None
+
+
+def _v(value, tag, source, note=None):
+    out = {"value": MISSING if value is None else value, "tag": tag, "source": source}
+    if note:
+        out["note"] = note
+    return out
+
+
+def _sec(m, key):
+    return (m or {}).get("security", {}).get(key)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--require-all", action="store_true",
-                    help="Exit with error if any source file is missing")
+                    help="exit 1 if any value is MISSING_ARTIFACT")
     args = ap.parse_args()
-
-    # Load source artifacts
-    w10_base = _load("kv_attack_results.json")       # 10-victim baseline
-    w10_50   = _load("kv_attack_results_50.json")    # 50-victim baseline
-    w13_5    = _load("kv_week13_final.json")          # 50-victim paper run (two-stage adaptive, seed=42)
-    w13_mock = _load("kv_week13_mock_5vic.json")      # mock 5-victim
-    pareto   = _load("kv_pareto_final.json")
-    mit_res  = _load("kv_mitigation_results.json")
-    stage_cmp= _load("stage_comparison.json")
-
-    missing_files = []
-    for fname, data in [
-        ("kv_attack_results_50.json", w10_50),
-        ("kv_week13_final.json",      w13_5),
-        ("kv_pareto_final.json",      pareto),
-    ]:
-        if not data:
-            missing_files.append(fname)
-            print(f"[WARN] Missing: {_RESULTS / fname}")
-
-    if args.require_all and missing_files:
-        print(f"[ERROR] Required artifacts missing: {missing_files}")
-        sys.exit(1)
 
     nums: dict = {}
 
-    # ── Section: Calibration / TTFT distributions ─────────────────────────────
-    calib = _safe_get(w13_5, "calibration") or {}
-    nums["ttft_hit_mean_ms"] = {
-        "value": _safe_get(calib, "hit_mean_ms", default=87.6),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:calibration.hit_mean_ms",
-        "fallback_note": "Week 10 empirical value used if absent from calibration block",
-    }
-    nums["ttft_miss_mean_ms"] = {
-        "value": _safe_get(calib, "miss_mean_ms", default=576.1),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:calibration.miss_mean_ms",
-    }
-    nums["ttft_s1_hit_mean_ms"] = {
-        "value": _safe_get(calib, "s1_hit_mean_ms", default=264.0),
-        "tag": "derived_from_empirical",
-        "note": "miss_mean - (128/192) * (miss_mean - hit_mean)",
-        "source": "analytical derivation from empirical hit/miss means",
-    }
-    nums["ttft_delta_ms"] = {
-        "value": round(
-            nums["ttft_miss_mean_ms"]["value"] - nums["ttft_hit_mean_ms"]["value"], 1
-        ),
-        "tag": "derived_from_empirical",
-        "source": "miss_mean - hit_mean",
-    }
-    # Fixed 2026-10-11: this was reading calib["t1_ms"]/calib["t2_ms"], but the
-    # actual field in kv_week13_final.json:calibration is named
-    # "t1_threshold_ms"/"t2_threshold_ms" — the key never matched, so this
-    # silently fell through to the stale analytical default (438.8/177.1) on
-    # every run, even though the attack that produced kv_week13_final.json
-    # actually used calibrated thresholds of 1011.86/314.37 ms (very
-    # different — nearly 2.3x higher). The analytical values are kept too,
-    # under their own clearly-labeled key, rather than deleted.
-    nums["t1_threshold_ms"] = {
-        "value": _safe_get(calib, "t1_threshold_ms", default=438.8),
-        "tag": "empirical",
-        "note": "actual calibrated threshold used by the live attack",
-        "source": "kv_week13_final.json:calibration.t1_threshold_ms",
-    }
-    nums["t2_threshold_ms"] = {
-        "value": _safe_get(calib, "t2_threshold_ms", default=177.1),
-        "tag": "empirical",
-        "note": "actual calibrated threshold used by the live attack",
-        "source": "kv_week13_final.json:calibration.t2_threshold_ms",
-    }
-    nums["t1_threshold_analytical_ms"] = {
-        "value": _safe_get(calib, "t1_analytical_ms", default=438.8),
-        "tag": "analytical_simulated",
-        "note": "midpoint(miss_mean, s1_hit_mean) — theoretical, NOT what the attack actually used",
-        "source": "kv_week13_final.json:calibration.t1_analytical_ms",
-    }
-    nums["t2_threshold_analytical_ms"] = {
-        "value": _safe_get(calib, "t2_analytical_ms", default=177.1),
-        "tag": "analytical_simulated",
-        "note": "midpoint(s1_hit_mean, hit_mean) — theoretical, NOT what the attack actually used",
-        "source": "kv_week13_final.json:calibration.t2_analytical_ms",
-    }
+    # ── Search space ─────────────────────────────────────────────────────────
+    nums["vocab_size"] = _v(2000, "empirical", "kv_attack: 100 names x 20 conditions")
+    nums["prior_entropy_bits"] = _v(round(H0, 4), "derived_from_empirical", "log2(2000)")
 
-    # ── Section: Baseline linear attack (Week 10, N=50) ───────────────────────
-    summ50 = _safe_get(w10_50, "summary") or _safe_get(w10_50, "aggregate") or {}
-    nums["baseline_n_victims"] = {
-        "value": _safe_get(summ50, "n_victims", default=50),
-        "tag": "empirical",
-        "source": "kv_attack_results_50.json:summary.n_victims",
-    }
-    nums["baseline_exact_recovery_rate"] = {
-        "value": _safe_get(summ50, "success_rate",
-                            default=_safe_get(summ50, "mean_trr", default=MISSING)),
-        "tag": "empirical",
-        "source": "kv_attack_results_50.json:summary.success_rate",
-    }
-    nums["baseline_mean_api_calls"] = {
-        "value": _safe_get(summ50, "mean_total_api_calls", default=1302.5),
-        "tag": "empirical",
-        "source": "kv_attack_results_50.json:summary.mean_total_api_calls",
-    }
-    nums["baseline_mean_timing_gap_ms"] = {
-        "value": _safe_get(summ50, "mean_timing_gap_ms", default=488.86),
-        "tag": "empirical",
-        "source": "kv_attack_results_50.json:summary.mean_timing_gap_ms",
-    }
+    # ── Canonical n=50 run (Issue 2) ─────────────────────────────────────────
+    can = _load(_RESULTS / CANONICAL)
+    agg = (can or {}).get("aggregate", {})
+    cal = (can or {}).get("calibration", {})
+    src = f"experiments/results/{CANONICAL}"
+    nums["canonical_n_victims"] = _v(agg.get("n_victims"), "empirical", f"{src}:aggregate.n_victims")
+    nums["canonical_exact_recovery_rate"] = _v(agg.get("success_rate"), "empirical", f"{src}:aggregate.success_rate")
+    nums["canonical_mean_queries"] = _v(agg.get("mean_total_api_calls"), "empirical", f"{src}:aggregate.mean_total_api_calls")
+    nums["canonical_eerq"] = _v(
+        round(H0 / agg["mean_total_api_calls"], 4) if agg.get("mean_total_api_calls") else None,
+        "derived_from_empirical", f"{src}: H0 / aggregate.mean_total_api_calls")
+    for k in ("t1_threshold_ms", "t2_threshold_ms", "hit_mean_ms", "miss_mean_ms"):
+        nums[f"canonical_{k}"] = _v(round(cal[k], 2) if k in cal else None, "empirical", f"{src}:calibration.{k}")
 
-    # ── Section: Two-stage paper run (Week 13, N=5) ───────────────────────────
-    agg13 = _safe_get(w13_5, "aggregate") or {}
-    nums["paper_n_victims"] = {
-        "value": _safe_get(agg13, "n_victims", default=_safe_get(w13_5, "n_victims", default=5)),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:aggregate.n_victims",
-        "note": "50-victim canonical paper run (seed=42, two_stage_adaptive). Meets Issue #2 requirement of >=30 victims.",
-    }
-    nums["paper_exact_recovery_rate"] = {
-        "value": _safe_get(agg13, "success_rate", default=1.0),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:aggregate.success_rate",
-    }
-    nums["paper_mean_trr"] = {
-        "value": _safe_get(agg13, "mean_trr", default=1.0),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:aggregate.mean_trr",
-    }
-    nums["paper_mean_total_api_calls"] = {
-        "value": _safe_get(agg13, "mean_total_api_calls", default=79.8),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:aggregate.mean_total_api_calls",
-    }
-    nums["paper_mean_stage1_api_calls"] = {
-        "value": _safe_get(agg13, "mean_stage1_api_calls", default=59.8),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:aggregate.mean_stage1_api_calls",
-    }
-    nums["paper_mean_stage2_api_calls"] = {
-        "value": _safe_get(agg13, "mean_stage2_api_calls", default=17.0),
-        "tag": "empirical",
-        "source": "kv_week13_final.json:aggregate.mean_stage2_api_calls",
-    }
-    nums["paper_blq_empirical"] = {
-        "value": _safe_get(agg13, "mean_blq", default=MISSING),
-        "tag": "derived_from_empirical",
-        "note": "BLQ = H0 / mean_total_api_calls. NOT a newly invented metric — "
-                "this is the standard bits-per-query information efficiency measure. "
-                "EERQ rename pending if BLQ clashes with established terminology.",
-        "source": "kv_week13_final.json:aggregate.mean_blq",
-    }
-    nums["paper_blq_improvement_factor"] = {
-        "value": _safe_get(agg13, "blq_improvement_factor", default=11.52),
-        "tag": "derived_from_empirical",
-        "note": "blq_empirical / blq_linear_week12 (both derived_from_empirical)",
-        "source": "kv_week13_final.json:aggregate.blq_improvement_factor",
-    }
+    # Separability computed from the raw probes by generate_figures.py
+    prov = _load(_FIGS / "issue2_provenance.json") or {}
+    orc = prov.get("oracle_from_raw", {})
+    for label, key in (("name_gate_auc", "Stage-1"), ("condition_gate_auc", "Stage-2")):
+        hit = next((v for k, v in orc.items() if k.startswith(key)), None)
+        nums[f"canonical_{label}"] = _v(round(hit["roc_auc"], 3) if hit else None, "empirical",
+                                        "experiments/figures/issue2_provenance.json:oracle_from_raw")
+    nums["canonical_raw_vs_summary_mismatches"] = _v(
+        len(prov["raw_to_summary_check"]["mismatches"]) if "raw_to_summary_check" in prov else None,
+        "empirical", "issue2_provenance.json:raw_to_summary_check")
 
-    # ── Section: Analytical / M3 Pareto values ────────────────────────────────
-    # These must never be presented as empirically measured.
-    nums["e_q_theoretical_twostage"] = {
-        "value": 79.2,
-        "tag": "analytical_simulated",
-        "note": "E[Q] = 50.5 (S1) + 12.6 (reseeds) + 10.5 (S2) + 2.6 (reseeds) + 3 (confirm). "
-                "Derived in two_stage_victim_seeder.py. NOT measured.",
-        "source": "kv_attack/two_stage_victim_seeder.py (analytical)",
-    }
-    nums["q_max_theoretical_twostage"] = {
-        "value": 153,
-        "tag": "analytical_simulated",
-        "note": "Q_max = 125 (S1 worst) + 25 (S2 worst) + 3 (confirm). NOT measured.",
-        "source": "kv_attack/two_stage_victim_seeder.py (analytical)",
-    }
-    nums["blq_theoretical_adaptive"] = {
-        "value": 0.138457,
-        "tag": "analytical_simulated",
-        "note": "EERQ (formerly BLQ) = H0 / E[Q] = 10.9658 / 79.2. Analytical, NOT empirical. Renamed BLQ→EERQ per Issue #3-D.",
-        "source": "kv_attack/two_stage_reconstructor.py:BLQ_ADAPTIVE_EXPECTED",
-    }
+    # Earlier n=50 run (same setup, calibration drift) — reported as negative result
+    ear = (_load(_RESULTS / EARLIER) or {}).get("aggregate", {})
+    nums["earlier_run_exact_recovery_rate"] = _v(
+        ear.get("success_rate"), "empirical", f"experiments/results/{EARLIER}:aggregate.success_rate",
+        "same model/seed/victims/algorithm as canonical; failures caused by miss-latency drift below T1")
 
-    # M3 Pareto (Presidio-gated) — analytical estimate
-    m3 = _safe_get(pareto, "m3") or {}
-    nums["m3_presidio_latency_overhead_ms"] = {
-        "value": _safe_get(m3, "latency_overhead_ms", default=3.5),
-        "tag": "analytical_simulated",
-        "note": "Presidio scan overhead (conservative estimate). "
-                "NOT measured under paper attack conditions.",
-        "source": "kv_attack/pareto_runner.py:M3_LATENCY_OVERHEAD_MS",
-    }
-    # m3 is now a top-level key in kv_pareto_final.json (added 2026-09-22).
-    # Fallback: compute from pareto_points if top-level key absent.
-    _m3_asr_reduction = _safe_get(m3, "asr_reduction")
-    if _m3_asr_reduction is None:
-        _pts = _safe_get(pareto, "pareto_points") or []
-        _m3_pt = next((p for p in _pts if p.get("id") == "M3"), {})
-        _m0_pt = next((p for p in _pts if p.get("id") == "M0"), {})
-        if _m3_pt and _m0_pt:
-            _m3_asr_reduction = round(
-                1.0 - (_m3_pt["attack_sr"] / _m0_pt["attack_sr"]), 6
-            )
-    nums["m3_asr_reduction"] = {
-        "value": _m3_asr_reduction if _m3_asr_reduction is not None else MISSING,
-        "tag": "analytical_simulated",
-        "note": (
-            "ASR reduction = 1 - (M3 attack_sr / M0 attack_sr) = "
-            "1 - (0.0005 / 1.0) = 0.9995 (99.95%). "
-            "M3 is analytical (Presidio-gated selective isolation). "
-            "NOT measured empirically."
-        ),
-        "source": "kv_pareto_final.json:m3.asr_reduction (computed from pareto_points fallback)",
-    }
-    # PIN attack contradiction — resolved by removal (2026-09-13)
-    nums["pin_contradiction_resolution"] = {
-        "value": "resolved_by_removal",
-        "tag": "empirical",
-        "note": (
-            "The PIN attack used a single-block victim layout (name+PIN in same KV region), "
-            "creating a contradiction with the Stage-1 boundary assumption. "
-            "Resolution: canonical pipeline redesigned in two_stage_victim_seeder.py "
-            "with non-overlapping regions (128 name-blocks + 64 condition-blocks). "
-            "PIN attack is removed from the paper. M3 mitigation is unaffected."
-        ),
-        "source": "kv_pareto_final.json:m3.pin_contradiction_resolution",
-    }
+    # ── A1 vs A2 on the same victims (G4) and final benchmark (primary) ──────
+    for tag, run in (("same_setup", G4), ("primary", PRIMARY)):
+        m = _metrics(run)
+        a2 = _sec(m, "A2|D0_no_defense|fnr=0.0|L0")
+        a1 = _sec(m, "A1|D0_no_defense|fnr=0.0|L0")
+        src = f"experiments/results/final/{run}/processed/metrics.json:security"
+        for name, s in (("a2", a2), ("a1", a1)):
+            nums[f"{tag}_{name}_exact"] = _v(f"{s['k_exact']}/{s['n']}" if s else None, "empirical", src)
+            nums[f"{tag}_{name}_mean_queries"] = _v(round(s["queries"]["mean"], 2) if s else None, "empirical", src)
+            nums[f"{tag}_{name}_eerq"] = _v(round(H0 / s["queries"]["mean"], 4) if s else None,
+                                            "derived_from_empirical", f"{src}: H0 / queries.mean")
+        nums[f"{tag}_eerq_ratio_a2_over_a1"] = _v(
+            round(a1["queries"]["mean"] / a2["queries"]["mean"], 1) if a1 and a2 else None,
+            "derived_from_empirical", f"{src}: mean Q(A1) / mean Q(A2)")
+    m = _metrics(PRIMARY)
+    nums["primary_oracle_auc_hit_vs_miss"] = _v(
+        (m or {}).get("oracle", {}).get("D0_no_defense", {}).get("auc_hit_vs_miss"), "empirical",
+        f"experiments/results/final/{PRIMARY}/processed/metrics.json:oracle")
 
-    # ── Section: Vocabulary / search space ────────────────────────────────────
-    vocab_size = _safe_get(agg13, "vocab_size", default=2000)
-    nums["vocab_size"] = {
-        "value": vocab_size,
-        "tag": "empirical",
-        "note": "100 names × 20 conditions = 2000 (bounded candidate space)",
-        "source": "kv_attack/__init__.py: FIRST_NAMES (10) × LAST_NAMES (10) × CONDITIONS (20)",
-    }
-    nums["prior_entropy_bits"] = {
-        "value": round(math.log2(vocab_size), 4) if isinstance(vocab_size, int) else 10.9658,
-        "tag": "derived_from_empirical",
-        "note": "H0 = log2(vocab_size) = log2(2000) ≈ 10.97 bits",
-        "source": "derived from vocab_size",
-    }
+    # ── Load (G2) ────────────────────────────────────────────────────────────
+    lt = _load(_RESULTS / G2)
+    for lv in (lt or {}).get("levels", []):
+        a = lv.get("attack", {})
+        nums[f"load_{lv['level']}_exact"] = _v(
+            f"{a.get('exact_recovery_count')}/{a.get('n_victims')}", "empirical",
+            f"experiments/results/{G2}:levels[{lv['level']}].attack")
+    if lt is None:
+        nums["load_levels"] = _v(None, "empirical", f"experiments/results/{G2}")
 
-    # ── Section: Consistency assertions ───────────────────────────────────────
-    assertion_failures: list[str] = []
+    # ── Second backend: SGLang (G3) ──────────────────────────────────────────
+    sg = _latest_sglang_run()
+    m = _metrics(sg) if sg else None
+    s = _sec(m, "A2|D0_no_defense|fnr=0.0|L0")
+    src = f"experiments/results/final/{sg}/processed/metrics.json" if sg else "experiments/results/final/sglang-*"
+    nums["sglang_run_id"] = _v(sg, "empirical", "experiments/results/final/")
+    nums["sglang_a2_exact"] = _v(f"{s['k_exact']}/{s['n']}" if s else None, "empirical", f"{src}:security")
+    nums["sglang_oracle_auc_hit_vs_miss"] = _v(
+        (m or {}).get("oracle", {}).get("D0_no_defense", {}).get("auc_hit_vs_miss"), "empirical", f"{src}:oracle")
 
-    # Assert n_victims >= 30 for main paper run  (Issue #2 requirement)
-    # Currently n=5; flag as pending
-    pn = nums.get("paper_n_victims", {}).get("value", 0)
-    if isinstance(pn, int) and pn < 30:
-        assertion_failures.append(
-            f"paper_n_victims={pn} < 30 (Issue #2 requires ≥30 for main experiment)"
-        )
+    # ── Defense cost (G1, L0, realistic benign workload) ─────────────────────
+    m = _metrics(G1)
+    pf = (m or {}).get("perf", {})
+    base = pf.get("D0_no_defense|L0", {}).get("p50")
+    for d in ("D1_full_isolation", "D2_tenant_salt", "D3_binary_pii", "D4_risk_adaptive",
+              "D5_risk_behavior", "AB2_content_confidence", "AB3_behavior_only", "P1_presidio_semantic"):
+        p = pf.get(f"{d}|L0", {}).get("p50")
+        nums[f"overhead_p50_pct_{d}"] = _v(
+            round(100 * (p / base - 1), 1) if p and base else None, "derived_from_empirical",
+            f"experiments/results/final/{G1}/processed/metrics.json:perf['{d}|L0'].p50 vs D0")
 
-    # Assert analytical values are not equal to each other falsely
-    if nums["blq_theoretical_adaptive"]["value"] == nums["paper_blq_empirical"]["value"]:
-        assertion_failures.append(
-            "paper_blq_empirical == blq_theoretical_adaptive: suspicious — "
-            "empirical and analytical values should differ"
-        )
+    # ── Analytical values (never presented as measurements) ──────────────────
+    nums["e_q_theoretical_twostage"] = _v(79.2, "analytical_simulated",
+                                          "kv_attack/two_stage_victim_seeder.py",
+                                          "E[Q] of the two-stage attack, analytical")
+    nums["eerq_theoretical_twostage"] = _v(round(H0 / 79.2, 4), "analytical_simulated", "H0 / 79.2")
+    pareto = _load(_RESULTS / "kv_pareto_final.json") or {}
+    nums["m3_asr_reduction_estimate"] = _v(
+        (pareto.get("m3") or {}).get("asr_reduction"), "analytical_simulated",
+        "experiments/results/kv_pareto_final.json:m3.asr_reduction",
+        "M3 Presidio-gated isolation: analytical estimate, NOT measured")
 
-    # Assert MISSING strings are flagged
-    missing_keys = [k for k, v in nums.items()
-                    if v.get("value") == MISSING]
-    if missing_keys:
-        assertion_failures.append(f"Values still MISSING: {missing_keys}")
+    # ── Checks ───────────────────────────────────────────────────────────────
+    failures: list[str] = []
+    if isinstance(nums["canonical_n_victims"]["value"], int) and nums["canonical_n_victims"]["value"] < 30:
+        failures.append("canonical run has < 30 victims")
+    if nums["canonical_raw_vs_summary_mismatches"]["value"] not in (0, MISSING):
+        failures.append("raw probes do not reproduce the canonical summary")
+    missing = [k for k, v in nums.items() if v["value"] == MISSING]
+    if missing:
+        failures.append(f"values MISSING: {missing}")
 
-    # ── Write output ──────────────────────────────────────────────────────────
-    output = {
+    out = {
         "_meta": {
-            "description": "Paper numbers extracted from result artifacts. "
-                           "All values tagged as empirical | derived_from_empirical | analytical_simulated.",
+            "description": "Numbers used in docs/final-report.md, extracted from committed result files.",
             "generated_by": "experiments/generate_paper_numbers.py",
-            "assertion_failures": assertion_failures,
-            "missing_values": missing_keys,
+            "metric": "EERQ = H0 / mean(Q) (ratio of means), H0 = log2(2000)",
+            "assertion_failures": failures,
+            "missing_values": missing,
         },
         "numbers": nums,
     }
-
     out_path = _RESULTS / "paper_numbers.json"
     with open(out_path, "w") as fh:
-        json.dump(output, fh, indent=2)
+        json.dump(out, fh, indent=2)
 
-    print(f"\n[generate_paper_numbers] Wrote {len(nums)} values → {out_path}")
-
-    if assertion_failures:
-        print(f"\n[WARN] {len(assertion_failures)} assertion failure(s):")
-        for f in assertion_failures:
-            print(f"  ✗ {f}")
+    print(f"[generate_paper_numbers] wrote {len(nums)} values -> {out_path}")
+    for k, v in nums.items():
+        print(f"  {k:45} {v['value']!s:>14}  [{v['tag']}]")
+    if failures:
+        print(f"\n[WARN] {len(failures)} check(s) failed:")
+        for f in failures:
+            print(f"  - {f}")
+        if args.require_all:
+            sys.exit(1)
     else:
-        print("[OK] All assertions passed.")
+        print("[OK] all checks passed")
 
 
 if __name__ == "__main__":
