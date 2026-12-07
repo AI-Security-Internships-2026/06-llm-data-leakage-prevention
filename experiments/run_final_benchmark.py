@@ -683,10 +683,14 @@ def dry_run(cfg, prof, req_s=0.7, reset_mode='auto'):
         t = n * (est_reqs[c["attack"]] * req_s + evict_s)
         tot += t
         by[c["attack"]] = by.get(c["attack"], 0) + t
-    npf = len(cfg["perf"]["defenses"]) * len(cfg["perf"]["load_levels"]) * len(seeds)
-    perf = npf * (prof["n_perf_requests"] * req_s / cfg["perf"]["concurrency"] + evict_s)
-    orc = len(cfg["perf"]["defenses"]) * len(seeds) * (
-        cfg["n_oracle_victims"] * 3 * 2 * req_s + evict_s)
+    pcfg = cfg.get("perf")                      # supplementary configs may omit perf/oracle
+    if pcfg:
+        npf = len(pcfg["defenses"]) * len(pcfg["load_levels"]) * len(seeds)
+        perf = npf * (prof["n_perf_requests"] * req_s / pcfg["concurrency"] + evict_s)
+        orc = len(pcfg["defenses"]) * len(seeds) * (
+            cfg["n_oracle_victims"] * 3 * 2 * req_s + evict_s)
+    else:
+        npf, perf, orc = 0, 0.0, 0.0
     print(f"cells={len(cells)}  trials={sum(len(seeds)*nv[c['attack']] for c in cells)}")
     for a, t in by.items():
         print(f"  {a}: {t/3600:6.1f} h")
