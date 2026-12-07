@@ -346,13 +346,15 @@ def canon(cfg, defense: str) -> str:
 def build_cells(cfg, profile) -> list[dict]:
     cells: dict[tuple, dict] = {}
 
-    def add(attack, defense, fnr=0.0, load="L0", group="core", think=0.0):
+    def add(attack, defense, fnr=0.0, load="L0", group="core", think=0.0,
+            atk_tenant="tenant-attacker"):
         d = canon(cfg, defense)
         if not DEFENSES[d].use_content:
             fnr = 0.0                                   # fnr is a no-op without a content layer
-        k = (attack, d, round(float(fnr), 4), load, float(think))
+        k = (attack, d, round(float(fnr), 4), load, float(think), atk_tenant)
         c = cells.setdefault(k, {"attack": attack, "defense": d, "fnr": k[2], "load": load,
-                                 "attacker_think_s": float(think), "groups": []})
+                                 "attacker_think_s": float(think),
+                                 "attacker_tenant": atk_tenant, "groups": []})
         if group not in c["groups"]:
             c["groups"].append(group)
 
@@ -377,13 +379,21 @@ def build_cells(cfg, profile) -> list[dict]:
     lr = cfg.get("low_rate") or {"defenses": []}
     for d in lr["defenses"]:
         add(lr["attack"], d, group="low_rate", think=lr["attacker_think_s"])
+    # Week-15: in-tenant attacker -- attacker shares the victim's tenant, so the per-tenant
+    # salt (D2) no longer separates them.  Only content-driven isolation (D3/D4/D5) and full
+    # isolation (D1) can still protect.  This is the case where PII-aware policies can pay off.
+    it = cfg.get("in_tenant") or {"defenses": []}
+    for d in it.get("defenses", []):
+        add(it["attack"], d, group="in_tenant", atk_tenant="tenant-victim")
     return list(cells.values())
 
 
 def trial_key(cell, seed, vidx):
     think = cell.get("attacker_think_s") or 0.0
+    atk = cell.get("attacker_tenant", "tenant-attacker")
     return (f"{cell['attack']}|{cell['defense']}|fnr={cell['fnr']}|"
-            f"{cell['load']}|seed={seed}|v={vidx}" + (f"|think={think:g}" if think else ""))
+            f"{cell['load']}|seed={seed}|v={vidx}" + (f"|think={think:g}" if think else "")
+            + ("|intenant" if atk != "tenant-attacker" else ""))
 
 
 def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
@@ -391,6 +401,7 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
     rec = {"trial_key": key, **{k: cell[k] for k in ("attack", "defense", "fnr", "load")},
            "groups": cell["groups"], "seed": seed, "victim_idx": vidx,
            "attacker_think_s": cell.get("attacker_think_s", 0.0),
+           "attacker_tenant": cell.get("attacker_tenant", "tenant-attacker"),
            "ground_truth": victim["ground_truth"], "error": None}
     loader = None
     try:
@@ -408,7 +419,7 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
         srv = new_server(ctx, cell["defense"], cell["fnr"], key, calib,
                          attacker_think_s=cell.get("attacker_think_s", 0.0))
         srv.client("tenant-victim", "victim").measure_ttft(str(victim["prompt"]))  # seed
-        view = srv.client("tenant-attacker", "attacker")
+        view = srv.client(cell.get("attacker_tenant", "tenant-attacker"), "attacker")
         t0 = time.perf_counter()
         recovered, reported_calls = run_attack(
             cell["attack"], view, ctx, victim, calib, seed * 1000 + victim["victim_id"])
