@@ -1,0 +1,65 @@
+# configs/final_benchmark_w15_behaviour_v2.yaml
+# Week-15 SUPPLEMENTARY run -- behaviour detector v2 (benign false-positive fix).
+#
+# Two questions, both measured live (not assumed):
+#   (a) security: does v2 still catch the attack?  -> beh_v2 + fn_sweep groups
+#       (A2 vs AB3/AB3v2 and D5/D5v2, incl. detector-miss injection via fnr)
+#   (b) cost/FP:  does v2 stop flagging benign traffic? -> perf group lists the
+#       v1 and v2 behaviour defenses so their benign RESTRICT/ISOLATE rate and
+#       TTFT overhead are measured on the same benign workload.
+#
+# Same model / backend build / calibration rules as final_benchmark.yaml.
+# v2 weights and thresholds are the structural defaults in probe_detector_v2.py;
+# they were NOT fitted to any benchmark result. Run with:
+#   --groups security,perf
+
+model_id: "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
+order_seed: 20261207
+n_calibration: 50
+n_oracle_victims: 20
+log_attacker_trace: true          # keep per-probe behaviour trace for v1 vs v2 analysis
+
+profiles:
+  smoke:
+    seeds: [42, 43]
+    n_victims: {A2: 3, A1: 2, A0: 1}
+    n_perf_requests: 60
+  standard:
+    seeds: [42, 43, 44]
+    n_victims: {A2: 6, A1: 3, A0: 2}
+    n_perf_requests: 300
+  full:
+    seeds: [42, 43, 44, 45, 46]
+    n_victims: {A2: 10, A1: 5, A0: 3}
+    n_perf_requests: 600
+
+# ---- security: v1 vs v2 behaviour defenses, no content miss -------------------
+beh_v2:
+  attack: A2
+  defenses: [AB3_behavior_only, AB3v2_behavior_v2_only,
+             D5_risk_behavior, D5v2_risk_behavior_v2]
+
+# ---- security under content-detector failure (the case behaviour must cover) --
+fn_sweep:
+  attack: A2
+  defenses: [D5_risk_behavior, D5v2_risk_behavior_v2]
+  fnr: [0.3, 1.0]                 # fnr=0 comes from beh_v2
+
+# ---- cost / benign false positives on the shared-prompt benign workload -------
+perf:
+  defenses: [D0_no_defense, AB3_behavior_only, AB3v2_behavior_v2_only,
+             D5_risk_behavior, D5v2_risk_behavior_v2]
+  load_levels: [L0]
+  n_benign_tenants: 6
+  n_documents: 8
+  document_blocks: 40
+  p_sensitive: 0.30
+  concurrency: 4
+
+load: {levels: {L0: 0}, defenses: []}
+
+behavior_detector: {threshold_med: 0.40, threshold_high: 0.65, cooldown_probes: 10}
+confidence_gate: 0.70
+
+aliases: {AB0_none: D0_no_defense, AB1_content_only: D4_risk_adaptive,
+          FULL_all_components: D5_risk_behavior}

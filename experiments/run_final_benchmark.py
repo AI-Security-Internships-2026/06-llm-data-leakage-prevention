@@ -385,6 +385,11 @@ def build_cells(cfg, profile) -> list[dict]:
     it = cfg.get("in_tenant") or {"defenses": []}
     for d in it.get("defenses", []):
         add(it["attack"], d, group="in_tenant", atk_tenant="tenant-victim")
+    # Week-15: behaviour detector v2 head-to-head (security side); perf FP is measured
+    # by listing the v2 defenses in the `perf` block.
+    bv = cfg.get("beh_v2") or {"defenses": []}
+    for d in bv.get("defenses", []):
+        add(bv["attack"], d, group="beh_v2")
     return list(cells.values())
 
 

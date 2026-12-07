@@ -74,10 +74,12 @@ class DefenseSpec:
     cooldown_probes: int = 10
     description: str = ""
     risk_model: Optional[str] = None   # None = the run's default content detector
+    detector_version: str = "v1"       # "v1" = ProbeDetector, "v2" = ProbeDetectorV2
 
 
-def _spec(name, pol, content, conf=False, beh=False, desc="", risk_model=None):
-    return DefenseSpec(name, pol, content, conf, 0.7, beh, description=desc, risk_model=risk_model)
+def _spec(name, pol, content, conf=False, beh=False, desc="", risk_model=None, det_ver="v1"):
+    return DefenseSpec(name, pol, content, conf, 0.7, beh, description=desc,
+                       risk_model=risk_model, detector_version=det_ver)
 
 
 DEFENSES: dict[str, DefenseSpec] = {s.name: s for s in [
@@ -94,6 +96,11 @@ DEFENSES: dict[str, DefenseSpec] = {s.name: s for s in [
     _spec("AB2_content_confidence", POLICY_D4, True, True, desc="content + confidence gate"),
     _spec("AB3_behavior_only", POLICY_D0, False, False, True, desc="behaviour only"),
     _spec("FULL_all_components", POLICY_D4, True, True, True, desc="all components (= D5)"),
+    # Week-15: behaviour detector v2 (enumeration conjunction feature; benign FP fix)
+    _spec("D5v2_risk_behavior_v2", POLICY_D4, True, True, True, det_ver="v2",
+          desc="D4 + confidence gate + behaviour detector v2 (proposed, Week 15)"),
+    _spec("AB3v2_behavior_v2_only", POLICY_D0, False, False, True, det_ver="v2",
+          desc="behaviour v2 only (ablation)"),
     # Issue #9 comparison: Presidio + semantic (BART zero-shot) detector, binary isolation
     _spec("P1_presidio_semantic", POLICY_D3, True, risk_model="presidio_semantic",
           desc="isolate if Presidio OR the BART semantic judge flags PII"),
@@ -223,9 +230,15 @@ class DefendedServer:
             s = self.spec
             if s.use_behavior:
                 eng = DynamicPolicyEngine(client_id=tenant, victim_tenant_id=tenant)
-                eng.detector = ProbeDetector(
-                    client_id=tenant, threshold_med=s.thr_med,
-                    threshold_high=s.thr_high, cooldown_probes=s.cooldown_probes)
+                if s.detector_version == "v2":
+                    from kv_attack.probe_detector_v2 import ProbeDetectorV2
+                    eng.detector = ProbeDetectorV2(
+                        client_id=tenant, threshold_med=s.thr_med,
+                        threshold_high=s.thr_high, cooldown_probes=s.cooldown_probes)
+                else:
+                    eng.detector = ProbeDetector(
+                        client_id=tenant, threshold_med=s.thr_med,
+                        threshold_high=s.thr_high, cooldown_probes=s.cooldown_probes)
             else:
                 eng = CachePolicyEngine(policy=s.base_policy, tenant_id=tenant)
             self._pol[tenant] = eng
