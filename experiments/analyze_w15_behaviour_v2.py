@@ -62,28 +62,31 @@ def security(run):
 
 def perf(run):
     rows = load(run, "perf.jsonl")
-    # key by defense; benchmark benign workload at L0
-    g = defaultdict(list)
-    for r in rows:
-        g[r["defense"]].append(r)
-    print("\n== COST / FALSE POSITIVES on benign workload ==")
-    hdr = (f"{'defense':<26}{'n':>6}{'flag(!=OK)':>11}{'restrict(!=SHARE)':>18}"
-           f"{'FP|clean':>10}{'FP|sens':>9}")
-    print(hdr); print("-" * len(hdr))
+    styles = sorted({r.get("style", "rag_templated") for r in rows})
     out = {}
-    for d in sorted(g):
-        rs = g[d]; n = len(rs)
-        flag = sum(r.get("sus_level", "OK") != "OK" for r in rs)
-        restr = sum(r.get("action", "SHARE") != "SHARE" for r in rs)
-        clean = [r for r in rs if not r.get("sensitive")]
-        sens = [r for r in rs if r.get("sensitive")]
-        fpc = sum(x.get("action", "SHARE") != "SHARE" for x in clean)
-        fps = sum(x.get("action", "SHARE") != "SHARE" for x in sens)
-        rc = f"{fpc}/{len(clean)}" if clean else "-"
-        rsn = f"{fps}/{len(sens)}" if sens else "-"
-        print(f"{d:<26}{n:>6}{flag/n:>10.0%}{restr/n:>17.0%}{rc:>10}{rsn:>9}")
-        out[d] = {"n": n, "flag_rate": round(flag / n, 4), "restrict_rate": round(restr / n, 4),
-                  "fp_clean": rc, "fp_sensitive": rsn}
+    for style in styles + ["ALL"]:
+        sub = rows if style == "ALL" else [r for r in rows if r.get("style", "rag_templated") == style]
+        g = defaultdict(list)
+        for r in sub:
+            g[r["defense"]].append(r)
+        print(f"\n== COST / FALSE POSITIVES on benign workload  [style={style}] ==")
+        hdr = (f"{'defense':<26}{'n':>6}{'flag(!=OK)':>11}{'restrict(!=SHARE)':>18}"
+               f"{'FP|clean':>12}{'FP|sens':>10}")
+        print(hdr); print("-" * len(hdr))
+        for d in sorted(g):
+            rs = g[d]; n = len(rs)
+            flag = sum(r.get("sus_level", "OK") != "OK" for r in rs)
+            restr = sum(r.get("action", "SHARE") != "SHARE" for r in rs)
+            clean = [r for r in rs if not r.get("sensitive")]
+            sens = [r for r in rs if r.get("sensitive")]
+            fpc = sum(x.get("action", "SHARE") != "SHARE" for x in clean)
+            fps = sum(x.get("action", "SHARE") != "SHARE" for x in sens)
+            rc = f"{fpc}/{len(clean)}" if clean else "-"
+            rsn = f"{fps}/{len(sens)}" if sens else "-"
+            print(f"{d:<26}{n:>6}{flag/n:>10.0%}{restr/n:>17.0%}{rc:>12}{rsn:>10}")
+            out[f"{d}|{style}"] = {"n": n, "flag_rate": round(flag / n, 4),
+                                   "restrict_rate": round(restr / n, 4),
+                                   "fp_clean": rc, "fp_sensitive": rsn}
     return out
 
 
