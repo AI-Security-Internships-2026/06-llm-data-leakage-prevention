@@ -1,0 +1,125 @@
+{
+  "run_id": "vllm-20261207-213752-28537cfc",
+  "backend_kind": "real",
+  "backend": "vllm",
+  "issue": 10,
+  "profile": "standard",
+  "profile_values": {
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "n_victims": {
+      "A2": 6,
+      "A1": 3,
+      "A0": 2
+    },
+    "n_perf_requests": 300
+  },
+  "config_path": "configs/final_benchmark_w15_intenant.yaml",
+  "config": {
+    "model_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+    "order_seed": 20261207,
+    "n_calibration": 50,
+    "n_oracle_victims": 20,
+    "profiles": {
+      "smoke": {
+        "seeds": [
+          42,
+          43
+        ],
+        "n_victims": {
+          "A2": 3,
+          "A1": 2,
+          "A0": 1
+        },
+        "n_perf_requests": 60
+      },
+      "standard": {
+        "seeds": [
+          42,
+          43,
+          44
+        ],
+        "n_victims": {
+          "A2": 6,
+          "A1": 3,
+          "A0": 2
+        },
+        "n_perf_requests": 300
+      },
+      "full": {
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ],
+        "n_victims": {
+          "A2": 10,
+          "A1": 5,
+          "A0": 3
+        },
+        "n_perf_requests": 600
+      }
+    },
+    "in_tenant": {
+      "attack": "A2",
+      "defenses": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive",
+        "D5_risk_behavior"
+      ]
+    },
+    "behavior_detector": {
+      "threshold_med": 0.4,
+      "threshold_high": 0.65,
+      "cooldown_probes": 10
+    },
+    "confidence_gate": 0.7,
+    "aliases": {
+      "AB0_none": "D0_no_defense",
+      "AB1_content_only": "D4_risk_adaptive",
+      "FULL_all_components": "D5_risk_behavior"
+    }
+  },
+  "config_sha256": "0f30bbc87c3ee798d51495402f71f397e7ccee77d763dfa0e15c98fb3ee1cd87",
+  "command": "/home/hashim/06-llm-data-leakage-prevention/.venv/bin/python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 --config configs/final_benchmark_w15_intenant.yaml --profile standard --groups security --server-flags vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.5",
+  "server_flags": "vllm serve deepseek-ai/DeepSeek-R1-Distill-Llama-8B --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.5",
+  "risk_model": "presidio",
+  "backend_info": {
+    "backend_name": "vllm",
+    "framework": "vllm",
+    "framework_ver": "0.27.1",
+    "model_id": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+    "base_url": "http://localhost:8001/v1",
+    "apc_enabled": true,
+    "extra": {
+      "apc_metric_found": true
+    }
+  },
+  "git_commit": "cffddcaa3ab572ae220b8dcd37861dea7da36769",
+  "git_dirty": false,
+  "hardware": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1024-nvidia-aarch64-with-glibc2.39",
+    "hostname": "spark-6e5e",
+    "cpu_count": 20,
+    "gpu": "NVIDIA GB10, 580.178.04, [N/A]"
+  },
+  "status": "complete",
+  "started_utc": "2026-12-07T21:37:52.587526+00:00",
+  "contamination_check": {
+    "passed": true,
+    "hit_ms": 86.94947510957718,
+    "cross_epoch_ms": 766.7677360586822,
+    "miss_ms": 698.3293062075973
+  },
+  "reset_mode": "epoch",
+  "finished_utc": "2026-12-08T01:20:57.884071+00:00"
+}
