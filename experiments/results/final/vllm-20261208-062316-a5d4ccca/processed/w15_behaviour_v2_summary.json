@@ -1,0 +1,121 @@
+{
+  "security": {
+    "AB3_behavior_only|fnr=0.0": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 2.0,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "AB3v2_behavior_v2_only|fnr=0.0": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 2.0,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "D5_risk_behavior|fnr=0.0": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 0.0,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "D5_risk_behavior|fnr=0.3": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 0.33,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "D5_risk_behavior|fnr=1.0": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 2.0,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "D5v2_risk_behavior_v2|fnr=0.0": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 0.0,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "D5v2_risk_behavior_v2|fnr=0.3": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 0.5,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    },
+    "D5v2_risk_behavior_v2|fnr=1.0": {
+      "exact": 0,
+      "n": 18,
+      "mean_alerts": 12.0,
+      "mean_first_nonshare": 2.0,
+      "wilson": [
+        0.0,
+        0.1759
+      ]
+    }
+  },
+  "perf": {
+    "AB3_behavior_only": {
+      "n": 900,
+      "flag_rate": 0.0978,
+      "restrict_rate": 0.0944,
+      "fp_clean": "61/636",
+      "fp_sensitive": "24/264"
+    },
+    "AB3v2_behavior_v2_only": {
+      "n": 900,
+      "flag_rate": 0.0344,
+      "restrict_rate": 0.0633,
+      "fp_clean": "41/636",
+      "fp_sensitive": "16/264"
+    },
+    "D0_no_defense": {
+      "n": 900,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.0,
+      "fp_clean": "0/636",
+      "fp_sensitive": "0/264"
+    },
+    "D5_risk_behavior": {
+      "n": 900,
+      "flag_rate": 0.25,
+      "restrict_rate": 1.0,
+      "fp_clean": "636/636",
+      "fp_sensitive": "264/264"
+    },
+    "D5v2_risk_behavior_v2": {
+      "n": 900,
+      "flag_rate": 0.0478,
+      "restrict_rate": 1.0,
+      "fp_clean": "636/636",
+      "fp_sensitive": "264/264"
+    }
+  }
+}
