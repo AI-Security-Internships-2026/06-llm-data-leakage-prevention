@@ -1,0 +1,68 @@
+{
+  "D0_no_defense|in-tenant": {
+    "exact": 18,
+    "n": 18,
+    "name_ok": 18,
+    "cond_ok": 18,
+    "mean_q": 72.39,
+    "wilson": [
+      0.8241,
+      1.0
+    ]
+  },
+  "D1_full_isolation|in-tenant": {
+    "exact": 0,
+    "n": 18,
+    "name_ok": 0,
+    "cond_ok": 0,
+    "mean_q": 123.0,
+    "wilson": [
+      0.0,
+      0.1759
+    ]
+  },
+  "D2_tenant_salt|in-tenant": {
+    "exact": 18,
+    "n": 18,
+    "name_ok": 18,
+    "cond_ok": 18,
+    "mean_q": 72.39,
+    "wilson": [
+      0.8241,
+      1.0
+    ]
+  },
+  "D3_binary_pii|in-tenant": {
+    "exact": 0,
+    "n": 18,
+    "name_ok": 1,
+    "cond_ok": 2,
+    "mean_q": 123.0,
+    "wilson": [
+      0.0,
+      0.1759
+    ]
+  },
+  "D4_risk_adaptive|in-tenant": {
+    "exact": 0,
+    "n": 18,
+    "name_ok": 0,
+    "cond_ok": 1,
+    "mean_q": 123.0,
+    "wilson": [
+      0.0,
+      0.1759
+    ]
+  },
+  "D5_risk_behavior|in-tenant": {
+    "exact": 0,
+    "n": 18,
+    "name_ok": 0,
+    "cond_ok": 1,
+    "mean_q": 123.0,
+    "wilson": [
+      0.0,
+      0.1759
+    ]
+  }
+}
