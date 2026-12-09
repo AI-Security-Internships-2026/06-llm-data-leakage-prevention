@@ -82,35 +82,70 @@
     }
   },
   "perf": {
-    "AB3_behavior_only": {
+    "AB3_behavior_only|rag_templated": {
       "n": 900,
       "flag_rate": 0.0978,
       "restrict_rate": 0.0944,
       "fp_clean": "61/636",
       "fp_sensitive": "24/264"
     },
-    "AB3v2_behavior_v2_only": {
+    "AB3v2_behavior_v2_only|rag_templated": {
       "n": 900,
       "flag_rate": 0.0344,
       "restrict_rate": 0.0633,
       "fp_clean": "41/636",
       "fp_sensitive": "16/264"
     },
-    "D0_no_defense": {
+    "D0_no_defense|rag_templated": {
       "n": 900,
       "flag_rate": 0.0,
       "restrict_rate": 0.0,
       "fp_clean": "0/636",
       "fp_sensitive": "0/264"
     },
-    "D5_risk_behavior": {
+    "D5_risk_behavior|rag_templated": {
       "n": 900,
       "flag_rate": 0.25,
       "restrict_rate": 1.0,
       "fp_clean": "636/636",
       "fp_sensitive": "264/264"
     },
-    "D5v2_risk_behavior_v2": {
+    "D5v2_risk_behavior_v2|rag_templated": {
+      "n": 900,
+      "flag_rate": 0.0478,
+      "restrict_rate": 1.0,
+      "fp_clean": "636/636",
+      "fp_sensitive": "264/264"
+    },
+    "AB3_behavior_only|ALL": {
+      "n": 900,
+      "flag_rate": 0.0978,
+      "restrict_rate": 0.0944,
+      "fp_clean": "61/636",
+      "fp_sensitive": "24/264"
+    },
+    "AB3v2_behavior_v2_only|ALL": {
+      "n": 900,
+      "flag_rate": 0.0344,
+      "restrict_rate": 0.0633,
+      "fp_clean": "41/636",
+      "fp_sensitive": "16/264"
+    },
+    "D0_no_defense|ALL": {
+      "n": 900,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.0,
+      "fp_clean": "0/636",
+      "fp_sensitive": "0/264"
+    },
+    "D5_risk_behavior|ALL": {
+      "n": 900,
+      "flag_rate": 0.25,
+      "restrict_rate": 1.0,
+      "fp_clean": "636/636",
+      "fp_sensitive": "264/264"
+    },
+    "D5v2_risk_behavior_v2|ALL": {
       "n": 900,
       "flag_rate": 0.0478,
       "restrict_rate": 1.0,

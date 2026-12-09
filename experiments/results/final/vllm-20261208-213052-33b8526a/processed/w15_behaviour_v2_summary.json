@@ -1,0 +1,110 @@
+{
+  "security": {},
+  "perf": {
+    "AB3_behavior_only|diverse": {
+      "n": 900,
+      "flag_rate": 0.98,
+      "restrict_rate": 0.96,
+      "fp_clean": "628/653",
+      "fp_sensitive": "236/247"
+    },
+    "AB3v2_behavior_v2_only|diverse": {
+      "n": 900,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.0,
+      "fp_clean": "0/653",
+      "fp_sensitive": "0/247"
+    },
+    "D0_no_defense|diverse": {
+      "n": 900,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.0,
+      "fp_clean": "0/653",
+      "fp_sensitive": "0/247"
+    },
+    "D5_risk_behavior|diverse": {
+      "n": 900,
+      "flag_rate": 0.98,
+      "restrict_rate": 0.9722,
+      "fp_clean": "628/653",
+      "fp_sensitive": "247/247"
+    },
+    "D5v2_risk_behavior_v2|diverse": {
+      "n": 900,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.2744,
+      "fp_clean": "0/653",
+      "fp_sensitive": "247/247"
+    },
+    "AB3_behavior_only|rag_templated": {
+      "n": 900,
+      "flag_rate": 0.0667,
+      "restrict_rate": 0.0678,
+      "fp_clean": "41/636",
+      "fp_sensitive": "20/264"
+    },
+    "AB3v2_behavior_v2_only|rag_templated": {
+      "n": 900,
+      "flag_rate": 0.03,
+      "restrict_rate": 0.0567,
+      "fp_clean": "34/636",
+      "fp_sensitive": "17/264"
+    },
+    "D0_no_defense|rag_templated": {
+      "n": 900,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.0,
+      "fp_clean": "0/636",
+      "fp_sensitive": "0/264"
+    },
+    "D5_risk_behavior|rag_templated": {
+      "n": 900,
+      "flag_rate": 0.5356,
+      "restrict_rate": 1.0,
+      "fp_clean": "636/636",
+      "fp_sensitive": "264/264"
+    },
+    "D5v2_risk_behavior_v2|rag_templated": {
+      "n": 900,
+      "flag_rate": 0.1089,
+      "restrict_rate": 1.0,
+      "fp_clean": "636/636",
+      "fp_sensitive": "264/264"
+    },
+    "AB3_behavior_only|ALL": {
+      "n": 1800,
+      "flag_rate": 0.5233,
+      "restrict_rate": 0.5139,
+      "fp_clean": "669/1289",
+      "fp_sensitive": "256/511"
+    },
+    "AB3v2_behavior_v2_only|ALL": {
+      "n": 1800,
+      "flag_rate": 0.015,
+      "restrict_rate": 0.0283,
+      "fp_clean": "34/1289",
+      "fp_sensitive": "17/511"
+    },
+    "D0_no_defense|ALL": {
+      "n": 1800,
+      "flag_rate": 0.0,
+      "restrict_rate": 0.0,
+      "fp_clean": "0/1289",
+      "fp_sensitive": "0/511"
+    },
+    "D5_risk_behavior|ALL": {
+      "n": 1800,
+      "flag_rate": 0.7578,
+      "restrict_rate": 0.9861,
+      "fp_clean": "1264/1289",
+      "fp_sensitive": "511/511"
+    },
+    "D5v2_risk_behavior_v2|ALL": {
+      "n": 1800,
+      "flag_rate": 0.0544,
+      "restrict_rate": 0.6372,
+      "fp_clean": "636/1289",
+      "fp_sensitive": "511/511"
+    }
+  }
+}
