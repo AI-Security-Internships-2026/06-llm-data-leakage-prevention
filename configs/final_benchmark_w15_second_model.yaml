@@ -1,0 +1,63 @@
+# configs/final_benchmark_w15_second_model.yaml
+# Week-15 -- second model: do the main findings hold beyond DeepSeek-R1-Distill-Llama-8B?
+#
+# Model: Qwen/Qwen2.5-7B-Instruct (different model family and tokenizer, similar size).
+# Everything else (attack, candidate space, block size, policies, thresholds of the
+# defenses, calibration rule) is identical to final_benchmark.yaml.
+#
+# Questions fixed before the run:
+#   1. Does the undefended cache leak (D0), and is the timing oracle usable?
+#   2. Cross-tenant: does every policy block A2?
+#   3. In-tenant: does D2 leak while D1/D3/D4/D5 hold?  New here: D5v2 and AB3v2 in-tenant.
+#   4. With every content detection missed (fnr=1): does D4 leak and D5v2 hold?
+#   5. Cost and benign restriction on realistic, PII-free documents.
+# A1/A0 are not repeated (they only measure attack efficiency).  Null results reported as-is.
+#
+# 5 seeds x 6 victims = 30 trials per cell.  Run with: --profile standard
+
+model_id: "Qwen/Qwen2.5-7B-Instruct"
+order_seed: 20261216
+n_calibration: 50
+n_oracle_victims: 20
+oracle_defenses: [D0_no_defense]
+
+profiles:
+  standard:
+    seeds: [42, 43, 44, 45, 46]
+    n_victims: {A2: 6}
+    n_perf_requests: 600
+
+core:                         # cross-tenant attacker
+  - {attack: A2, defenses: [D0_no_defense, D1_full_isolation, D2_tenant_salt,
+                            D3_binary_pii, D4_risk_adaptive, D5_risk_behavior,
+                            D5v2_risk_behavior_v2, AB3v2_behavior_v2_only]}
+
+in_tenant:                    # attacker inside the victim's tenant
+  attack: A2
+  defenses: [D0_no_defense, D1_full_isolation, D2_tenant_salt,
+             D3_binary_pii, D4_risk_adaptive, D5_risk_behavior,
+             D5v2_risk_behavior_v2, AB3v2_behavior_v2_only]
+
+fn_sweep:                     # fnr=0 comes from `core`
+  attack: A2
+  defenses: [D4_risk_adaptive, D5v2_risk_behavior_v2]
+  fnr: [1.0]
+
+perf:
+  benign_docs: realistic      # never synthetic_tokens: Presidio rates those HIGH
+  benign_styles: [rag_templated, diverse]
+  defenses: [D0_no_defense, D1_full_isolation, D2_tenant_salt, D3_binary_pii,
+             D4_risk_adaptive, D5_risk_behavior, D5v2_risk_behavior_v2,
+             AB3v2_behavior_v2_only]
+  load_levels: [L0]
+  n_benign_tenants: 6
+  n_documents: 8
+  document_blocks: 40
+  p_sensitive: 0.30
+  concurrency: 4
+
+load: {levels: {L0: 0}, defenses: []}
+behavior_detector: {threshold_med: 0.40, threshold_high: 0.65, cooldown_probes: 10}
+confidence_gate: 0.70
+aliases: {AB0_none: D0_no_defense, AB1_content_only: D4_risk_adaptive,
+          FULL_all_components: D5_risk_behavior}
