@@ -1,0 +1,50 @@
+# configs/final_benchmark_w15_cost_realistic.yaml
+# Week-15 -- cost and benign false positives on REALISTIC (PII-free) documents.
+#
+# Why: the perf phases of vllm-20261208-062316-a5d4ccca, vllm-20261208-213052-33b8526a and
+# vllm-20261209-184103-ea3c00b8 did not set benign_docs, so they used the legacy
+# 'synthetic_tokens' documents. Presidio rates those HIGH, so every content-based policy
+# isolated every clean rag_templated request and their cost figures are not usable
+# (same artifact as vllm-20261118-183558-892f4bdf, see final_benchmark_g1.yaml).
+#
+# CORRECTION: final_benchmark_w15_behaviour_v2_perf.yaml attributes v1's 10% vs 95% benign
+# restriction rate to request completion order / GPU memory. That is wrong. The 95% runs used
+# realistic documents and the ~10% runs synthetic tokens, at equal concurrency.
+#
+# Adds behaviour detector v2 (AB3v2, D5v2) to the policies of final_benchmark_g1.yaml.
+# P1 is left out: its detector needs about 2.3 s CPU per request and it is measured in G1.
+# Run with: --profile full --groups perf
+
+model_id: "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
+order_seed: 20261215
+n_calibration: 50
+n_oracle_victims: 20
+
+profiles:
+  standard:
+    seeds: [42, 43, 44]
+    n_victims: {A2: 6, A1: 3, A0: 2}
+    n_perf_requests: 300
+  full:
+    seeds: [42, 43, 44, 45, 46]
+    n_victims: {A2: 10, A1: 5, A0: 3}
+    n_perf_requests: 600
+
+perf:
+  benign_docs: realistic
+  benign_styles: [rag_templated, diverse]
+  defenses: [D0_no_defense, D1_full_isolation, D2_tenant_salt, D3_binary_pii,
+             D4_risk_adaptive, D5_risk_behavior, D5v2_risk_behavior_v2,
+             AB3_behavior_only, AB3v2_behavior_v2_only]
+  load_levels: [L0]
+  n_benign_tenants: 6
+  n_documents: 8
+  document_blocks: 40
+  p_sensitive: 0.30
+  concurrency: 4
+
+load: {levels: {L0: 0}, defenses: []}
+behavior_detector: {threshold_med: 0.40, threshold_high: 0.65, cooldown_probes: 10}
+confidence_gate: 0.70
+aliases: {AB0_none: D0_no_defense, AB1_content_only: D4_risk_adaptive,
+          FULL_all_components: D5_risk_behavior}
