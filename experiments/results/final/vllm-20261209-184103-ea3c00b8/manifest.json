@@ -194,7 +194,7 @@
     "cpu_count": 20,
     "gpu": "NVIDIA GB10, 580.178.04, [N/A]"
   },
-  "status": "running",
+  "status": "complete",
   "started_utc": "2026-12-09T18:41:03.328780+00:00",
   "benign_doc_check": {
     "benign_docs": "synthetic_tokens",
@@ -206,5 +206,6 @@
     "cross_epoch_ms": 785.8198001049459,
     "miss_ms": 701.1441509239376
   },
-  "reset_mode": "epoch"
+  "reset_mode": "epoch",
+  "finished_utc": "2026-12-13T17:05:31.813711+00:00"
 }
