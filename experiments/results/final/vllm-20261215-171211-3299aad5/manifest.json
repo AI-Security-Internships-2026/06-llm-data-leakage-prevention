@@ -1,0 +1,162 @@
+{
+  "run_id": "vllm-20261215-171211-3299aad5",
+  "backend_kind": "real",
+  "backend": "vllm",
+  "issue": 10,
+  "profile": "standard",
+  "profile_values": {
+    "seeds": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "n_victims": {
+      "A2": 6
+    },
+    "n_perf_requests": 600
+  },
+  "config_path": "configs/final_benchmark_w15_second_model.yaml",
+  "config": {
+    "model_id": "Qwen/Qwen2.5-7B-Instruct",
+    "order_seed": 20261216,
+    "n_calibration": 50,
+    "n_oracle_victims": 20,
+    "oracle_defenses": [
+      "D0_no_defense"
+    ],
+    "profiles": {
+      "standard": {
+        "seeds": [
+          42,
+          43,
+          44,
+          45,
+          46
+        ],
+        "n_victims": {
+          "A2": 6
+        },
+        "n_perf_requests": 600
+      }
+    },
+    "core": [
+      {
+        "attack": "A2",
+        "defenses": [
+          "D0_no_defense",
+          "D1_full_isolation",
+          "D2_tenant_salt",
+          "D3_binary_pii",
+          "D4_risk_adaptive",
+          "D5_risk_behavior",
+          "D5v2_risk_behavior_v2",
+          "AB3v2_behavior_v2_only"
+        ]
+      }
+    ],
+    "in_tenant": {
+      "attack": "A2",
+      "defenses": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive",
+        "D5_risk_behavior",
+        "D5v2_risk_behavior_v2",
+        "AB3v2_behavior_v2_only"
+      ]
+    },
+    "fn_sweep": {
+      "attack": "A2",
+      "defenses": [
+        "D4_risk_adaptive",
+        "D5v2_risk_behavior_v2"
+      ],
+      "fnr": [
+        1.0
+      ]
+    },
+    "perf": {
+      "benign_docs": "realistic",
+      "benign_styles": [
+        "rag_templated",
+        "diverse"
+      ],
+      "defenses": [
+        "D0_no_defense",
+        "D1_full_isolation",
+        "D2_tenant_salt",
+        "D3_binary_pii",
+        "D4_risk_adaptive",
+        "D5_risk_behavior",
+        "D5v2_risk_behavior_v2",
+        "AB3v2_behavior_v2_only"
+      ],
+      "load_levels": [
+        "L0"
+      ],
+      "n_benign_tenants": 6,
+      "n_documents": 8,
+      "document_blocks": 40,
+      "p_sensitive": 0.3,
+      "concurrency": 4
+    },
+    "load": {
+      "levels": {
+        "L0": 0
+      },
+      "defenses": []
+    },
+    "behavior_detector": {
+      "threshold_med": 0.4,
+      "threshold_high": 0.65,
+      "cooldown_probes": 10
+    },
+    "confidence_gate": 0.7,
+    "aliases": {
+      "AB0_none": "D0_no_defense",
+      "AB1_content_only": "D4_risk_adaptive",
+      "FULL_all_components": "D5_risk_behavior"
+    }
+  },
+  "config_sha256": "ed80b33c1cf73448d841e83800bbd67c37ad6b7ac8187a13c744978e405162f6",
+  "command": "/home/hashim/06-llm-data-leakage-prevention/.venv/bin/python experiments/run_final_benchmark.py --backend vllm --base-url http://localhost:8001/v1 --config configs/final_benchmark_w15_second_model.yaml --profile standard --server-flags vllm serve Qwen/Qwen2.5-7B-Instruct --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35",
+  "server_flags": "vllm serve Qwen/Qwen2.5-7B-Instruct --enable-prefix-caching --block-size 16 --port 8001 --gpu-memory-utilization 0.35",
+  "risk_model": "presidio",
+  "backend_info": {
+    "backend_name": "vllm",
+    "framework": "vllm",
+    "framework_ver": "0.27.1",
+    "model_id": "Qwen/Qwen2.5-7B-Instruct",
+    "base_url": "http://localhost:8001/v1",
+    "apc_enabled": true,
+    "extra": {
+      "apc_metric_found": true
+    }
+  },
+  "git_commit": "d6b6dff5885985f15eef8f4cfe841301616c9292",
+  "git_dirty": false,
+  "hardware": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-1024-nvidia-aarch64-with-glibc2.39",
+    "hostname": "spark-6e5e",
+    "cpu_count": 20,
+    "gpu": "NVIDIA GB10, 580.178.04, [N/A]"
+  },
+  "status": "running",
+  "started_utc": "2026-12-15T17:12:11.915993+00:00",
+  "benign_doc_check": {
+    "benign_docs": "realistic",
+    "problems": []
+  },
+  "contamination_check": {
+    "passed": true,
+    "hit_ms": 81.69098291546106,
+    "cross_epoch_ms": 663.5284698568285,
+    "miss_ms": 603.1981534324586
+  },
+  "reset_mode": "epoch"
+}
