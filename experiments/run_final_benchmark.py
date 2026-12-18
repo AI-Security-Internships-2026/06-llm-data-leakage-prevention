@@ -56,6 +56,7 @@ sys.path.insert(0, str(ROOT / "experiments"))
 
 from kv_attack import (FIRST_NAMES, LAST_NAMES, MEDICAL_CONDITIONS,  # noqa: E402
                        RESEED_EVERY, detect_has_bos)
+from kv_attack.adaptive_attacker import AdaptiveAttackerClient, tactic_label  # noqa: E402
 from kv_attack.defended_serving import (DEFENSES, RISK_FNS, DefendedServer,  # noqa: E402
                                         VictimReseedPrompt)
 
@@ -347,14 +348,15 @@ def build_cells(cfg, profile) -> list[dict]:
     cells: dict[tuple, dict] = {}
 
     def add(attack, defense, fnr=0.0, load="L0", group="core", think=0.0,
-            atk_tenant="tenant-attacker"):
+            atk_tenant="tenant-attacker", tactic=None):
         d = canon(cfg, defense)
         if not DEFENSES[d].use_content:
             fnr = 0.0                                   # fnr is a no-op without a content layer
-        k = (attack, d, round(float(fnr), 4), load, float(think), atk_tenant)
+        k = (attack, d, round(float(fnr), 4), load, float(think), atk_tenant,
+             tactic_label(tactic))
         c = cells.setdefault(k, {"attack": attack, "defense": d, "fnr": k[2], "load": load,
                                  "attacker_think_s": float(think),
-                                 "attacker_tenant": atk_tenant, "groups": []})
+                                 "attacker_tenant": atk_tenant, "tactic": tactic, "groups": []})
         if group not in c["groups"]:
             c["groups"].append(group)
 
@@ -390,6 +392,11 @@ def build_cells(cfg, profile) -> list[dict]:
     bv = cfg.get("beh_v2") or {"defenses": []}
     for d in bv.get("defenses", []):
         add(bv["attack"], d, group="beh_v2")
+    # Week-15: attacker who hides from the behaviour detector (kv_attack.adaptive_attacker)
+    ad = cfg.get("adaptive") or {"tactics": [], "conditions": []}
+    for tac in ad["tactics"]:
+        for c in ad["conditions"]:
+            add(ad["attack"], c["defense"], fnr=c["fnr"], group="adaptive", tactic=tac)
     return list(cells.values())
 
 
@@ -398,7 +405,8 @@ def trial_key(cell, seed, vidx):
     atk = cell.get("attacker_tenant", "tenant-attacker")
     return (f"{cell['attack']}|{cell['defense']}|fnr={cell['fnr']}|"
             f"{cell['load']}|seed={seed}|v={vidx}" + (f"|think={think:g}" if think else "")
-            + ("|intenant" if atk != "tenant-attacker" else ""))
+            + ("|intenant" if atk != "tenant-attacker" else "")
+            + (f"|tactic={tactic_label(cell['tactic'])}" if cell.get("tactic") else ""))
 
 
 def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
@@ -424,7 +432,9 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
         srv = new_server(ctx, cell["defense"], cell["fnr"], key, calib,
                          attacker_think_s=cell.get("attacker_think_s", 0.0))
         srv.client("tenant-victim", "victim").measure_ttft(str(victim["prompt"]))  # seed
-        view = srv.client(cell.get("attacker_tenant", "tenant-attacker"), "attacker")
+        atk = cell.get("attacker_tenant", "tenant-attacker")
+        view = (AdaptiveAttackerClient(srv, atk, cell["tactic"], ctx.sys, seed=shash(key))
+                if cell.get("tactic") else srv.client(atk, "attacker"))
         t0 = time.perf_counter()
         recovered, reported_calls = run_attack(
             cell["attack"], view, ctx, victim, calib, seed * 1000 + victim["victim_id"])
@@ -458,6 +468,9 @@ def run_security_trial(ctx: Ctx, cell, seed, vidx, victim, calib) -> dict:
         "decide_ms_total": round(sum(a["decide_ms"] for a in audit), 3),
         "attack_time_model_s": round(sum(a["ttft_ms"] for a in att) / 1e3, 3),
         "wall_s": round(wall, 3), "risk_model": risk_name_for(ctx, cell["defense"])})
+    if cell.get("tactic"):
+        rec.update({"tactic": tactic_label(cell["tactic"]), "n_probes": view.probes_sent,
+                    "n_decoys": view.decoys_sent, "n_attacker_tenants": len(view.tenants_used)})
     if ctx.cfg.get("log_attacker_trace"):
         # Issue #8: per-request behaviour-detector trace of the attacker
         # [suspicion score, level, cache action, ttft_ms] in request order

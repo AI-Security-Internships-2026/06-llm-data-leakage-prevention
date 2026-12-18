@@ -34,10 +34,17 @@ def load_run(run_dir) -> dict:
             "perf_runs": _read(d / "perf_runs.jsonl")}
 
 
+def _position(t) -> str:
+    """In-tenant and adaptive attackers are separate cells.  Before 2026-12-19 in-tenant
+    trials were pooled with cross-tenant ones when a run contained both."""
+    return (("|intenant" if t.get("attacker_tenant", "tenant-attacker") != "tenant-attacker" else "")
+            + (f"|tactic={t['tactic']}" if t.get("tactic") else ""))
+
+
 def cell_id(t) -> str:
     think = t.get("attacker_think_s") or 0.0
     return (f"{t['attack']}|{t['defense']}|fnr={t['fnr']}|{t['load']}"
-            + (f"|think={think:g}" if think else ""))
+            + (f"|think={think:g}" if think else "") + _position(t))
 
 
 def _prefix_counter(lines, name):
@@ -102,7 +109,7 @@ def security_cells(trials: list[dict]) -> dict:
             "attacker_request_isolated_frac": (att_ns / att_reqs) if att_reqs else None,
             "behavior_alert_frac_trials": float(np.mean([t["n_alerts"] > 0 for t in ts])),
             "first_nonshare_attacker_req_median": (float(np.median(fns)) if fns else None),
-            "groups": ts[0]["groups"],
+            "position": _position(ts[0]), "groups": ts[0]["groups"],
         }
     return out
 
@@ -113,7 +120,7 @@ def paired_vs_baseline(trials, cells) -> dict:
     idx = {(cell_id(t), t["seed"], t["victim_idx"]): t["exact_match"] for t in ok}
     res, pv = {}, {}
     for cid, c in cells.items():
-        base = f"{c['attack']}|D0_no_defense|fnr=0.0|{c['load']}"
+        base = f"{c['attack']}|D0_no_defense|fnr=0.0|{c['load']}" + c["position"]
         if cid == base or base not in cells:
             continue
         b, a = cells[base], c
