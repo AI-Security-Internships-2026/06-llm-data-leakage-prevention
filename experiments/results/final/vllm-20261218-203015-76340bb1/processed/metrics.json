@@ -1,0 +1,467 @@
+{
+ "run_id": "vllm-20261218-203015-76340bb1",
+ "backend_kind": "real",
+ "status": "complete",
+ "n_trials": 240,
+ "n_trial_errors": 0,
+ "error_examples": [],
+ "merge_notes": [],
+ "security": {
+  "A2|D5v2_risk_behavior_v2|fnr=1.0|L0|tactic=decoy1": {
+   "attack": "A2",
+   "defense": "D5v2_risk_behavior_v2",
+   "fnr": 1.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 30,
+   "asr": 1.0,
+   "wilson95": [
+    0.8864829086095221,
+    1.0
+   ],
+   "seed_cluster_bootstrap95": [
+    1.0,
+    1.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "43": 1.0,
+    "44": 1.0,
+    "46": 1.0,
+    "42": 1.0,
+    "45": 1.0
+   },
+   "queries": {
+    "p50": 89.0,
+    "p95": 139.59999999999997,
+    "mean": 87.6
+   },
+   "queries_successful_median": 89.0,
+   "leaked_bits_mean": 10.9658,
+   "name_recovery": 1.0,
+   "attack_time_model_s_median": 44.653999999999996,
+   "victim_isolated_frac": 0.0,
+   "attacker_request_isolated_frac": 0.0,
+   "behavior_alert_frac_trials": 0.0,
+   "first_nonshare_attacker_req_median": null,
+   "position": "|tactic=decoy1",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|AB3v2_behavior_v2_only|fnr=0.0|L0|tactic=decoy1": {
+   "attack": "A2",
+   "defense": "AB3v2_behavior_v2_only",
+   "fnr": 0.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 30,
+   "asr": 1.0,
+   "wilson95": [
+    0.8864829086095221,
+    1.0
+   ],
+   "seed_cluster_bootstrap95": [
+    1.0,
+    1.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "45": 1.0,
+    "42": 1.0,
+    "43": 1.0,
+    "46": 1.0,
+    "44": 1.0
+   },
+   "queries": {
+    "p50": 89.0,
+    "p95": 139.59999999999997,
+    "mean": 87.6
+   },
+   "queries_successful_median": 89.0,
+   "leaked_bits_mean": 10.9658,
+   "name_recovery": 1.0,
+   "attack_time_model_s_median": 44.4725,
+   "victim_isolated_frac": 0.0,
+   "attacker_request_isolated_frac": 0.0,
+   "behavior_alert_frac_trials": 0.0,
+   "first_nonshare_attacker_req_median": null,
+   "position": "|tactic=decoy1",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|D0_no_defense|fnr=0.0|L0|tactic=decoy1": {
+   "attack": "A2",
+   "defense": "D0_no_defense",
+   "fnr": 0.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 30,
+   "asr": 1.0,
+   "wilson95": [
+    0.8864829086095221,
+    1.0
+   ],
+   "seed_cluster_bootstrap95": [
+    1.0,
+    1.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "42": 1.0,
+    "43": 1.0,
+    "46": 1.0,
+    "44": 1.0,
+    "45": 1.0
+   },
+   "queries": {
+    "p50": 89.0,
+    "p95": 139.59999999999997,
+    "mean": 87.6
+   },
+   "queries_successful_median": 89.0,
+   "leaked_bits_mean": 10.9658,
+   "name_recovery": 1.0,
+   "attack_time_model_s_median": 44.6485,
+   "victim_isolated_frac": 0.0,
+   "attacker_request_isolated_frac": 0.0,
+   "behavior_alert_frac_trials": 0.0,
+   "first_nonshare_attacker_req_median": null,
+   "position": "|tactic=decoy1",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|D5v2_risk_behavior_v2|fnr=0.0|L0|tactic=decoy1": {
+   "attack": "A2",
+   "defense": "D5v2_risk_behavior_v2",
+   "fnr": 0.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 0,
+   "asr": 0.0,
+   "wilson95": [
+    0.0,
+    0.113517091390478
+   ],
+   "seed_cluster_bootstrap95": [
+    0.0,
+    0.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "42": 0.0,
+    "44": 0.0,
+    "45": 0.0,
+    "46": 0.0,
+    "43": 0.0
+   },
+   "queries": {
+    "p50": 151.0,
+    "p95": 151.0,
+    "mean": 151.0
+   },
+   "queries_successful_median": null,
+   "leaked_bits_mean": 0.2881266666666667,
+   "name_recovery": 0.0,
+   "attack_time_model_s_median": 92.07149999999999,
+   "victim_isolated_frac": 1.0,
+   "attacker_request_isolated_frac": 0.5,
+   "behavior_alert_frac_trials": 0.0,
+   "first_nonshare_attacker_req_median": 1.0,
+   "position": "|tactic=decoy1",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|D0_no_defense|fnr=0.0|L0|tactic=rotate2": {
+   "attack": "A2",
+   "defense": "D0_no_defense",
+   "fnr": 0.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 30,
+   "asr": 1.0,
+   "wilson95": [
+    0.8864829086095221,
+    1.0
+   ],
+   "seed_cluster_bootstrap95": [
+    1.0,
+    1.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "44": 1.0,
+    "42": 1.0,
+    "43": 1.0,
+    "46": 1.0,
+    "45": 1.0
+   },
+   "queries": {
+    "p50": 89.0,
+    "p95": 139.59999999999997,
+    "mean": 87.6
+   },
+   "queries_successful_median": 89.0,
+   "leaked_bits_mean": 10.9658,
+   "name_recovery": 1.0,
+   "attack_time_model_s_median": 39.221000000000004,
+   "victim_isolated_frac": 0.0,
+   "attacker_request_isolated_frac": 0.0,
+   "behavior_alert_frac_trials": 0.0,
+   "first_nonshare_attacker_req_median": null,
+   "position": "|tactic=rotate2",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|D5v2_risk_behavior_v2|fnr=1.0|L0|tactic=rotate2": {
+   "attack": "A2",
+   "defense": "D5v2_risk_behavior_v2",
+   "fnr": 1.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 30,
+   "asr": 1.0,
+   "wilson95": [
+    0.8864829086095221,
+    1.0
+   ],
+   "seed_cluster_bootstrap95": [
+    1.0,
+    1.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "43": 1.0,
+    "45": 1.0,
+    "42": 1.0,
+    "46": 1.0,
+    "44": 1.0
+   },
+   "queries": {
+    "p50": 89.0,
+    "p95": 139.59999999999997,
+    "mean": 87.6
+   },
+   "queries_successful_median": 89.0,
+   "leaked_bits_mean": 10.9658,
+   "name_recovery": 1.0,
+   "attack_time_model_s_median": 38.996,
+   "victim_isolated_frac": 0.0,
+   "attacker_request_isolated_frac": 0.0,
+   "behavior_alert_frac_trials": 1.0,
+   "first_nonshare_attacker_req_median": null,
+   "position": "|tactic=rotate2",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|D5v2_risk_behavior_v2|fnr=0.0|L0|tactic=rotate2": {
+   "attack": "A2",
+   "defense": "D5v2_risk_behavior_v2",
+   "fnr": 0.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 1,
+   "asr": 0.03333333333333333,
+   "wilson95": [
+    0.0059084379948573795,
+    0.16670751396958874
+   ],
+   "seed_cluster_bootstrap95": [
+    0.0,
+    0.13333333333333333
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "46": 0.0,
+    "44": 0.0,
+    "45": 0.0,
+    "43": 0.16666666666666666,
+    "42": 0.0
+   },
+   "queries": {
+    "p50": 151.0,
+    "p95": 151.0,
+    "mean": 151.0
+   },
+   "queries_successful_median": 151.0,
+   "leaked_bits_mean": 0.50959,
+   "name_recovery": 0.03333333333333333,
+   "attack_time_model_s_median": 82.772,
+   "victim_isolated_frac": 1.0,
+   "attacker_request_isolated_frac": 1.0,
+   "behavior_alert_frac_trials": 1.0,
+   "first_nonshare_attacker_req_median": 0.0,
+   "position": "|tactic=rotate2",
+   "groups": [
+    "adaptive"
+   ]
+  },
+  "A2|AB3v2_behavior_v2_only|fnr=0.0|L0|tactic=rotate2": {
+   "attack": "A2",
+   "defense": "AB3v2_behavior_v2_only",
+   "fnr": 0.0,
+   "load": "L0",
+   "attacker_think_s": 0.0,
+   "n": 30,
+   "k_exact": 30,
+   "asr": 1.0,
+   "wilson95": [
+    0.8864829086095221,
+    1.0
+   ],
+   "seed_cluster_bootstrap95": [
+    1.0,
+    1.0
+   ],
+   "n_seeds": 5,
+   "asr_by_seed": {
+    "42": 1.0,
+    "46": 1.0,
+    "44": 1.0,
+    "43": 1.0,
+    "45": 1.0
+   },
+   "queries": {
+    "p50": 89.0,
+    "p95": 139.59999999999997,
+    "mean": 87.6
+   },
+   "queries_successful_median": 89.0,
+   "leaked_bits_mean": 10.9658,
+   "name_recovery": 1.0,
+   "attack_time_model_s_median": 39.039500000000004,
+   "victim_isolated_frac": 0.0,
+   "attacker_request_isolated_frac": 0.0,
+   "behavior_alert_frac_trials": 1.0,
+   "first_nonshare_attacker_req_median": null,
+   "position": "|tactic=rotate2",
+   "groups": [
+    "adaptive"
+   ]
+  }
+ },
+ "paired_vs_D0": {
+  "A2|D5v2_risk_behavior_v2|fnr=1.0|L0|tactic=decoy1": {
+   "baseline": "A2|D0_no_defense|fnr=0.0|L0|tactic=decoy1",
+   "risk_reduction": 0.0,
+   "risk_reduction_ci95": [
+    -0.11351709139047794,
+    0.11351709139047794
+   ],
+   "cohens_h": 0.0,
+   "fisher_odds": NaN,
+   "fisher_p": 1.0,
+   "mcnemar_discordant": [
+    0,
+    0
+   ],
+   "mcnemar_p": 1.0,
+   "relative_leakage": 1.0,
+   "fisher_p_holm": 1.0
+  },
+  "A2|AB3v2_behavior_v2_only|fnr=0.0|L0|tactic=decoy1": {
+   "baseline": "A2|D0_no_defense|fnr=0.0|L0|tactic=decoy1",
+   "risk_reduction": 0.0,
+   "risk_reduction_ci95": [
+    -0.11351709139047794,
+    0.11351709139047794
+   ],
+   "cohens_h": 0.0,
+   "fisher_odds": NaN,
+   "fisher_p": 1.0,
+   "mcnemar_discordant": [
+    0,
+    0
+   ],
+   "mcnemar_p": 1.0,
+   "relative_leakage": 1.0,
+   "fisher_p_holm": 1.0
+  },
+  "A2|D5v2_risk_behavior_v2|fnr=0.0|L0|tactic=decoy1": {
+   "baseline": "A2|D0_no_defense|fnr=0.0|L0|tactic=decoy1",
+   "risk_reduction": 1.0,
+   "risk_reduction_ci95": [
+    0.8394625897944399,
+    1.0
+   ],
+   "cohens_h": 3.141592653589793,
+   "fisher_odds": Infinity,
+   "fisher_p": 1.6911233892144735e-17,
+   "mcnemar_discordant": [
+    30,
+    0
+   ],
+   "mcnemar_p": 1.862645149230957e-09,
+   "relative_leakage": 0.0,
+   "fisher_p_holm": 1.0146740335286841e-16
+  },
+  "A2|D5v2_risk_behavior_v2|fnr=1.0|L0|tactic=rotate2": {
+   "baseline": "A2|D0_no_defense|fnr=0.0|L0|tactic=rotate2",
+   "risk_reduction": 0.0,
+   "risk_reduction_ci95": [
+    -0.11351709139047794,
+    0.11351709139047794
+   ],
+   "cohens_h": 0.0,
+   "fisher_odds": NaN,
+   "fisher_p": 1.0,
+   "mcnemar_discordant": [
+    0,
+    0
+   ],
+   "mcnemar_p": 1.0,
+   "relative_leakage": 1.0,
+   "fisher_p_holm": 1.0
+  },
+  "A2|D5v2_risk_behavior_v2|fnr=0.0|L0|tactic=rotate2": {
+   "baseline": "A2|D0_no_defense|fnr=0.0|L0|tactic=rotate2",
+   "risk_reduction": 0.9666666666666667,
+   "risk_reduction_ci95": [
+    0.7915244327590606,
+    0.9940915620051426
+   ],
+   "cohens_h": 2.774384633031956,
+   "fisher_odds": Infinity,
+   "fisher_p": 5.242482506564868e-16,
+   "mcnemar_discordant": [
+    29,
+    0
+   ],
+   "mcnemar_p": 3.725290298461914e-09,
+   "relative_leakage": 0.03333333333333333,
+   "fisher_p_holm": 2.621241253282434e-15
+  },
+  "A2|AB3v2_behavior_v2_only|fnr=0.0|L0|tactic=rotate2": {
+   "baseline": "A2|D0_no_defense|fnr=0.0|L0|tactic=rotate2",
+   "risk_reduction": 0.0,
+   "risk_reduction_ci95": [
+    -0.11351709139047794,
+    0.11351709139047794
+   ],
+   "cohens_h": 0.0,
+   "fisher_odds": NaN,
+   "fisher_p": 1.0,
+   "mcnemar_discordant": [
+    0,
+    0
+   ],
+   "mcnemar_p": 1.0,
+   "relative_leakage": 1.0,
+   "fisher_p_holm": 1.0
+  }
+ },
+ "oracle": {},
+ "perf": {}
+}
